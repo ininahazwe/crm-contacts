@@ -1,235 +1,132 @@
-import { useState, useCallback, useEffect } from 'react';
+
+import api from '../services/api';
 import type { User } from '../types';
-import { userManagementService } from '../services/userManagementService';
 
-interface UseUserManagementOptions {
-  initialPage?: number;
-  initialLimit?: number;
-  autoFetch?: boolean;
-}
-
-interface UseUserManagementReturn {
-  users: User[];
-  loading: boolean;
-  error: string | null;
-  total: number;
-  page: number;
+export interface PaginatedResponse<T> {
+  docs: T[];
+  totalDocs: number;
   limit: number;
   totalPages: number;
-  setPage: (page: number) => void;
-  setLimit: (limit: number) => void;
-  refreshUsers: () => Promise<void>;
-  updateUser: (userId: number, updates: Partial<User>) => Promise<void>;
-  deleteUser: (userId: number) => Promise<void>;
-  unlockUser: (userId: number) => Promise<void>;
-  lockUser: (userId: number, durationDays?: number) => Promise<void>;
-  search: (searchTerm: string) => Promise<void>;
-  stats: {
+  page: number;
+  hasPrevPage: boolean;
+  hasNextPage: boolean;
+}
+
+export interface UserFilters {
+  search?: string;
+  limit?: number;
+  page?: number;
+}
+
+export const userManagementService = {
+  async getUsers(filters: UserFilters = {}): Promise<PaginatedResponse<User>> {
+    try {
+      const { search = '', limit = 20, page = 1 } = filters;
+
+      const params = new URLSearchParams();
+      params.append('pagination[pageSize]', limit.toString());
+      params.append('pagination[page]', page.toString());
+      params.append('sort', '-createdAt');
+
+      if (search) {
+        params.append('filters[email][$containsi]', search);
+      }
+
+      const response = await api.get<any>(`/users?${params.toString()}`);
+
+      return {
+        docs: response.data.data,
+        totalDocs: response.data.meta.pagination.total,
+        limit: response.data.meta.pagination.pageSize,
+        totalPages: response.data.meta.pagination.pageCount,
+        page: response.data.meta.pagination.page,
+        hasPrevPage: response.data.meta.pagination.page > 1,
+        hasNextPage:
+          response.data.meta.pagination.page < 
+          response.data.meta.pagination.pageCount,
+      } as PaginatedResponse<User>;
+    } catch (error) {
+      console.error('Erreur chargement users:', error);
+      throw error;
+    }
+  },
+
+  async getUser(userId: number): Promise<User> {
+    try {
+      const response = await api.get<any>(`/users/${userId}`);
+      return response.data.data;
+    } catch (error) {
+      console.error('Erreur getUser:', error);
+      throw error;
+    }
+  },
+
+  async updateUser(userId: number, userData: Partial<User>): Promise<User> {
+    try {
+      const response = await api.put<any>(`/users/${userId}`, { data: userData });
+      return response.data.data;
+    } catch (error) {
+      console.error('Erreur updateUser:', error);
+      throw error;
+    }
+  },
+
+  async deleteUser(userId: number): Promise<void> {
+    try {
+      await api.delete(`/users/${userId}`);
+    } catch (error) {
+      console.error('Erreur deleteUser:', error);
+      throw error;
+    }
+  },
+
+  async createUser(userData: {
+    email: string;
+    password: string;
+    role?: string;
+  }): Promise<User> {
+    try {
+      const response = await api.post<any>('/users', { data: userData });
+      return response.data.data;
+    } catch (error) {
+      console.error('Erreur createUser:', error);
+      throw error;
+    }
+  },
+
+  async unlockUser(userId: number): Promise<User> {
+    try {
+      const response = await api.post<any>(`/users/${userId}/unlock`);
+      return response.data.data;
+    } catch (error) {
+      console.error('Erreur unlockUser:', error);
+      throw error;
+    }
+  },
+
+  async getUserStatistics(): Promise<{
     total: number;
     active: number;
     recent: number;
     locked: number;
-  } | null;
-  statsLoading: boolean;
-}
-
-/**
- * Hook personnalisé pour gérer les utilisateurs
- * Fonctionne avec l'API Payload existante
- */
-export const useUserManagement = (
-  options: UseUserManagementOptions = {}
-): UseUserManagementReturn => {
-  const {
-    initialPage = 1,
-    initialLimit = 20,
-    autoFetch = true,
-  } = options;
-
-  // État principaux
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [page, setPage] = useState(initialPage);
-  const [limit, setLimit] = useState(initialLimit);
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // État des statistiques
-  const [stats, setStats] = useState<any>(null);
-  const [statsLoading, setStatsLoading] = useState(false);
-
-  /**
-   * Récupérer les utilisateurs
-   */
-  const fetchUsers = useCallback(async () => {
+  }> {
     try {
-      setLoading(true);
-      setError(null);
-      
-      const response = await userManagementService.getUsers({
-        page,
-        limit,
-        search: searchTerm,
-      });
+      const response = await this.getUsers({ limit: 1000, page: 1 });
 
-      setUsers(response.docs);
-      setTotal(response.totalDocs);
-      setTotalPages(response.totalPages);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors du chargement';
-      setError(message);
-      console.error('Erreur fetchUsers:', err);
-    } finally {
-      setLoading(false);
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+      return {
+        total: response.totalDocs,
+        active: response.docs.filter((u) => !u.lockUntil).length,
+        recent: response.docs.filter(
+          (u) => new Date(u.createdAt) > thirtyDaysAgo
+        ).length,
+        locked: response.docs.filter((u) => u.lockUntil).length,
+      };
+    } catch (error) {
+      console.error('Erreur stats:', error);
+      throw error;
     }
-  }, [page, limit, searchTerm]);
-
-  /**
-   * Charger les utilisateurs au montage et quand les filtres changent
-   */
-  useEffect(() => {
-    if (autoFetch) {
-      fetchUsers();
-    }
-  }, [fetchUsers, autoFetch]);
-
-  /**
-   * Charger les statistiques
-   */
-  const fetchStats = useCallback(async () => {
-    try {
-      setStatsLoading(true);
-      const statsData = await userManagementService.getUserStatistics();
-      console.log('📊 Stats après blocage:', statsData);
-      setStats(statsData);
-    } catch (err) {
-      console.error('Erreur lors du chargement des stats:', err);
-    } finally {
-      setStatsLoading(false);
-    }
-  }, []);
-
-  /**
-   * Rafraîchir les données
-   */
-  const refreshUsers = useCallback(async () => {
-    await fetchUsers();
-    await fetchStats();
-  }, [fetchUsers]);
-
-  /**
-   * Mettre à jour un utilisateur
-   */
-  const updateUser = useCallback(
-    async (userId: number, updates: Partial<User>) => {
-      try {
-        setLoading(true);
-        const updatedUser = await userManagementService.updateUser(userId, updates);
-        setUsers(users.map(u => u.id === userId ? updatedUser : u));
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Erreur lors de la mise à jour';
-        setError(message);
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [users]
-  );
-
-  /**
-   * Supprimer un utilisateur
-   */
-  const deleteUser = useCallback(
-    async (userId: number) => {
-      try {
-        setLoading(true);
-        await userManagementService.deleteUser(userId);
-        setUsers(users.filter(u => u.id !== userId));
-        setTotal(prev => prev - 1);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Erreur lors de la suppression';
-        setError(message);
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [users]
-  );
-
-  /**
-   * Déverrouiller un utilisateur
-   */
-  const unlockUser = useCallback(
-    async (userId: number) => {
-      try {
-        setLoading(true);
-        const unlockedUser = await userManagementService.unlockUser(userId);
-        setUsers(users.map(u => u.id === userId ? unlockedUser : u));
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Erreur lors du déverrouillage';
-        setError(message);
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [users]
-  );
-
-  /**
-   * Bloquer un utilisateur manuellement
-   */
-  const lockUser = useCallback(
-    async (userId: number, durationDays: number = 30) => {
-      console.log('🔒 [lockUser] Début - userId:', userId, 'duration:', durationDays);
-      try {
-        setLoading(true);
-        console.log('🔒 [lockUser] Appel service...');
-        const lockedUser = await userManagementService.lockUser(userId, durationDays);
-        console.log('🔒 [lockUser] Réponse service:', lockedUser);
-        setUsers(users.map(u => u.id === userId ? lockedUser : u));
-        console.log('🔒 [lockUser] State mis à jour');
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Erreur lors du blocage';
-        console.error('🔒 [lockUser] ERREUR:', message, err);
-        setError(message);
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [users]
-  );
-
-  /**
-   * Effectuer une recherche
-   */
-  const search = useCallback(async (term: string) => {
-    setSearchTerm(term);
-    setPage(1);
-  }, []);
-
-  return {
-    users,
-    loading,
-    error,
-    total,
-    page,
-    limit,
-    totalPages,
-    setPage,
-    setLimit,
-    refreshUsers,
-    updateUser,
-    deleteUser,
-    unlockUser,
-    lockUser,
-    search,
-    stats,
-    statsLoading,
-  };
+  },
 };

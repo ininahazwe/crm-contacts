@@ -65,6 +65,11 @@
     },
     "lastContact": {
       "type": "datetime"
+    },
+    "interaction": {
+      "type": "component",
+      "component": "contact.contact-interaction",
+      "repeatable": true
     }
   }
 }

@@ -487,6 +487,10 @@ export interface ApiContactContact extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.DefaultTo<'potential'>;
     firstName: Schema.Attribute.String;
+    interaction: Schema.Attribute.Component<
+      'contact.contact-interaction',
+      true
+    >;
     lastContact: Schema.Attribute.DateTime;
     lastName: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;

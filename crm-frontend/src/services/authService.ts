@@ -7,28 +7,25 @@ export const authService = {
     try {
       console.log('🔐 Tentative de connexion avec:', credentials.email);
       
-      const response = await api.post<AuthResponse>('/users/login', credentials);
+      const response = await api.post<any>('/auth/local', {
+        identifier: credentials.email,
+        password: credentials.password,
+      });
       
       console.log('✅ Réponse de connexion:', response.data);
       
-      if (response.data.token) {
-        setToken(response.data.token);
+      if (response.data.jwt) {
+        setToken(response.data.jwt);
         console.log('✅ Token enregistré');
-      } else {
-        console.error('❌ Pas de token dans la réponse');
       }
       
-      return response.data;
+      return {
+        user: response.data.user,
+        token: response.data.jwt,
+      };
     } catch (error: any) {
-      console.error('❌ Erreur de connexion complète:', error);
-      console.error('❌ Réponse d\'erreur:', error.response?.data);
-      console.error('❌ Status:', error.response?.status);
-      
-      throw new Error(
-        error.response?.data?.message || 
-        error.response?.data?.errors?.[0]?.message ||
-        'Erreur de connexion. Vérifiez vos identifiants.'
-      );
+      console.error('❌ Erreur de connexion:', error);
+      throw new Error(error.response?.data?.message || 'Erreur de connexion');
     }
   },
 
@@ -36,10 +33,8 @@ export const authService = {
   async getCurrentUser(): Promise<User | null> {
     try {
       const response = await api.get<{ user: User }>('/users/me');
-      console.log('✅ Utilisateur actuel:', response.data.user);
       return response.data.user;
     } catch (error) {
-      console.log('❌ Pas d\'utilisateur connecté');
       return null;
     }
   },

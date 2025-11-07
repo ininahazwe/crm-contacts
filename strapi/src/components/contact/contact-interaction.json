@@ -1,0 +1,36 @@
+{
+  "collectionName": "components_contact_contact_interactions",
+  "info": {
+    "displayName": "contact.interaction"
+  },
+  "options": {},
+  "attributes": {
+    "date": {
+      "type": "datetime"
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "call",
+        "meeting",
+        "email",
+        "encrypted",
+        "other"
+      ]
+    },
+    "notes": {
+      "type": "text"
+    },
+    "attachments": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    }
+  },
+  "config": {}
+}
