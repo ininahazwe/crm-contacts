@@ -1,0 +1,70 @@
+{
+  "kind": "collectionType",
+  "collectionName": "contacts",
+  "info": {
+    "singularName": "contact",
+    "pluralName": "contacts",
+    "displayName": "contact"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "firstName": {
+      "type": "string"
+    },
+    "lastName": {
+      "type": "string"
+    },
+    "email": {
+      "type": "email"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "organization": {
+      "type": "string"
+    },
+    "position": {
+      "type": "string"
+    },
+    "sensitivity": {
+      "type": "enumeration",
+      "default": "low",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "reliability": {
+      "type": "enumeration",
+      "default": "medium",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "etat": {
+      "type": "enumeration",
+      "default": "potential",
+      "enum": [
+        "potential",
+        "active",
+        "verified",
+        "inactive"
+      ]
+    },
+    "tags": {
+      "type": "json"
+    },
+    "notes": {
+      "type": "text"
+    },
+    "lastContact": {
+      "type": "datetime"
+    }
+  }
+}

@@ -1,9 +1,21 @@
 // Types pour l'authentification
 export interface User {
-  id: string;
+  id: number;
   email: string;
-  createdAt: string;
   updatedAt: string;
+  createdAt: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?: Array<{
+    id: string;
+    createdAt?: string | null;
+    expiresAt: string;
+  }> | null;
+  password?: string | null;
 }
 
 export interface AuthResponse {
@@ -24,6 +36,11 @@ export interface Interaction {
   date: string;
   type: 'call' | 'meeting' | 'email' | 'encrypted' | 'other';
   notes: string;
+  attachments?: Media[];
+}
+
+export interface InteractionWithFile extends Interaction {
+  files?: File[];  // ✅ Pour le formulaire côté client
 }
 
 export interface Tag {
@@ -106,4 +123,28 @@ export interface ContactFilters {
 
   // Filtres multiples (future)
   tags?: string[];
+}
+export interface Media {
+  id: number;
+  alt: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+
+export interface ApiError {
+  status: number;
+  message: string;
+  errors?: Array<{
+    field?: string;
+    message: string;
+  }>;
 }

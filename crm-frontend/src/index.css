@@ -143,6 +143,11 @@ button:disabled {
 .btn-primary {
   background-color: var(--color-primary-500);
   color: var(--color-dark);
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+  padding: 5px;
 }
 
 .btn-primary:hover:not(:disabled) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Shield, Users, LogOut, Menu, X } from 'lucide-react';
+import { Shield, Users, LogOut, Menu, X, ContactIcon } from 'lucide-react';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -37,11 +37,19 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             {/* Desktop Navigation */}
             <div className="hidden md:flex items-center space-x-4">
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/contacts')}
+                className="flex items-center space-x-2 px-4 py-2 rounded-xl text-white hover:bg-neutral-800 transition-colors"
+              >
+                <ContactIcon className="w-5 h-5" />
+                <span className="font-semibold">Contacts</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/users')}
                 className="flex items-center space-x-2 px-4 py-2 rounded-xl text-white hover:bg-neutral-800 transition-colors"
               >
                 <Users className="w-5 h-5" />
-                <span className="font-semibold">Contacts</span>
+                <span className="font-semibold">Utilisateurs</span>
               </button>
 
               <div className="h-8 w-px bg-neutral-700"></div>
@@ -84,6 +92,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               >
                 <Users className="w-5 h-5" />
                 <span className="font-semibold">Contacts</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  navigate('/users');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex items-center space-x-2 w-full px-4 py-3 rounded-xl text-white hover:bg-neutral-800 transition-colors"
+              >
+                <Users className="w-5 h-5" />
+                <span className="font-semibold">Users</span>
               </button>
 
               <div className="h-px bg-neutral-800"></div>

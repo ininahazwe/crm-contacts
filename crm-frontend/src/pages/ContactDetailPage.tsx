@@ -16,6 +16,7 @@ export const ContactDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isOperating, setIsOperating] = useState(false);
 
   // Charger le contact au montage et quand l'ID change
   useEffect(() => {
@@ -32,9 +33,7 @@ export const ContactDetailPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      console.log('Chargement du contact:', id);
       const data = await contactService.getContactById(id);
-      console.log('Contact chargé:', data);
       setContact(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur lors du chargement du contact';
@@ -54,11 +53,9 @@ export const ContactDetailPage: React.FC = () => {
 
     try {
       setIsSaving(true);
-      console.log('Mise à jour du contact:', data);
       await contactService.updateContact(contact.id, data);
       
       // Recharger complètement le contact
-      console.log('Rechargement après édition');
       await loadContact();
       setIsEditModalOpen(false);
     } catch (err) {
@@ -85,14 +82,16 @@ export const ContactDetailPage: React.FC = () => {
     if (!contact) return;
 
     try {
-      console.log('Ajout interaction:', interaction);
+      setIsOperating(true);
       const updated = await contactService.addInteraction(contact.id, interaction);
-      console.log('Interaction ajoutée, contact mis à jour:', updated);
       setContact(updated);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur lors de l\'ajout';
       console.error('Erreur lors de l\'ajout d\'interaction:', err);
       alert(errorMessage);
+      throw err;
+    } finally {
+      setIsOperating(false);
     }
   };
 
@@ -100,14 +99,25 @@ export const ContactDetailPage: React.FC = () => {
     if (!contact) return;
 
     try {
-      console.log('Suppression interaction:', interactionId);
+      setIsOperating(true);
+      console.log('🔴 [1] handleDeleteInteraction appelé avec ID:', interactionId);
+      console.log('🔴 [2] Contact AVANT suppression:', contact);
+
       const updated = await contactService.deleteInteraction(contact.id, interactionId);
-      console.log('Interaction supprimée, contact mis à jour:', updated);
+      console.log('🔴 [3] Contact retourné du service:', updated);
+      console.log('🔴 [4] Interactions retournées:', updated.interactions);
+
+      console.log('🔴 [5] Appel de setContact avec:', updated);
       setContact(updated);
+
+      console.log('🔴 [6] setContact appelé - vérification:', contact);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la suppression';
       console.error('Erreur lors de la suppression d\'interaction:', err);
       alert(errorMessage);
+      throw err;
+    } finally {
+      setIsOperating(false);
     }
   };
 
@@ -115,14 +125,17 @@ export const ContactDetailPage: React.FC = () => {
     if (!contact) return;
 
     try {
-      console.log('Mise à jour interaction:', interactionId, data);
+      setIsOperating(true);
       const updated = await contactService.updateInteraction(contact.id, interactionId, data);
-      console.log('Interaction mise à jour, contact mis à jour:', updated);
+      // ✅ Mettre à jour l'état local avec le contact mis à jour du serveur
       setContact(updated);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la mise à jour';
       console.error('Erreur lors de la mise à jour d\'interaction:', err);
       alert(errorMessage);
+      throw err;
+    } finally {
+      setIsOperating(false);
     }
   };
 
@@ -177,7 +190,7 @@ export const ContactDetailPage: React.FC = () => {
         onAddInteraction={handleAddInteraction}
         onDeleteInteraction={handleDeleteInteraction}
         onUpdateInteraction={handleUpdateInteraction}
-        isLoading={isSaving}
+        isLoading={isSaving || isOperating}
       />
 
       {/* Modal d'édition */}

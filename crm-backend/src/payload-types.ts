@@ -128,8 +128,17 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  /**
+   * Nombre de tentatives de connexion échouées
+   */
   loginAttempts?: number | null;
+  /**
+   * Date de verrouillage du compte (si trop de tentatives échouées)
+   */
   lockUntil?: string | null;
+  /**
+   * Sessions actives de l'utilisateur
+   */
   sessions?:
     | {
         id: string;
@@ -196,6 +205,7 @@ export interface Contact {
    * Se remplit automatiquement avec la dernière interaction
    */
   lastContact?: string | null;
+  attachments?: (number | Media)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -331,6 +341,7 @@ export interface ContactsSelect<T extends boolean = true> {
         id?: T;
       };
   lastContact?: T;
+  attachments?: T;
   updatedAt?: T;
   createdAt?: T;
 }

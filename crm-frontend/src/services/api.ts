@@ -17,6 +17,10 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `JWT ${token}`;
     }
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+      console.log('📤 [API] Upload FormData - Content-Type supprimé');
+    }
     return config;
   },
   (error) => {

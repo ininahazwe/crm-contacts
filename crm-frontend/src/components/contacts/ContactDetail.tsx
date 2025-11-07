@@ -10,9 +10,9 @@ interface ContactDetailProps {
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
   onBack: () => void;
-  onAddInteraction: (interaction: any) => void;
-  onDeleteInteraction: (id: string) => void;
-  onUpdateInteraction: (id: string, data: any) => void;
+  onAddInteraction: (interaction: any) => Promise<void>;  // ✅ Promise<void>
+  onDeleteInteraction: (id: string) => Promise<void>;     // ✅ Promise<void>
+  onUpdateInteraction: (id: string, data: any) => Promise<void>;  // ✅ Promise<void>
   isLoading?: boolean;
 }
 
@@ -83,6 +83,9 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
       }
     }
   };
+
+  console.log('🟦 [ContactDetail] rendu avec contact:', contact);
+  console.log('🟦 [ContactDetail] interactions:', contact.interactions);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -287,7 +290,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                   Tags
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  {contact.tags.map((tag: { tag: string | number | bigint | boolean | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | React.ReactPortal | Promise<string | number | bigint | boolean | React.ReactPortal | React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | Iterable<React.ReactNode> | null | undefined> | null | undefined; }, index: React.Key | null | undefined) => (
+                  {contact.tags.map((tag: any, index: React.Key | null | undefined) => (
                     <span
                       key={index}
                       style={{
@@ -314,6 +317,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
             <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
               <button
                 onClick={() => onEdit(contact)}
+                disabled={isLoading}
                 style={{
                   flex: 1,
                   padding: '0.75rem 1rem',
@@ -322,11 +326,12 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                   border: 'none',
                   borderRadius: 'var(--radius-2xl)',
                   fontWeight: '600',
-                  cursor: 'pointer',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '0.5rem',
+                  opacity: isLoading ? 0.6 : 1,
                 }}
               >
                 <Edit className="w-4 h-4" />
@@ -334,7 +339,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
               </button>
               <button
                 onClick={handleDelete}
-                disabled={isDeleting}
+                disabled={isDeleting || isLoading}
                 style={{
                   padding: '0.75rem 1rem',
                   backgroundColor: 'var(--color-secondary-500)',
@@ -342,8 +347,8 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                   border: 'none',
                   borderRadius: 'var(--radius-2xl)',
                   fontWeight: '600',
-                  cursor: 'pointer',
-                  opacity: isDeleting ? 0.6 : 1,
+                  cursor: isDeleting || isLoading ? 'not-allowed' : 'pointer',
+                  opacity: isDeleting || isLoading ? 0.6 : 1,
                 }}
               >
                 <Trash2 className="w-4 h-4" />

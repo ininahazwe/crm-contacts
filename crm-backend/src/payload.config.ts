@@ -7,9 +7,9 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import Contacts from './collections/Contacts'
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
-import Contacts from './collections/Contacts'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -31,20 +31,10 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URI || '',
     },
+    push: false,
   }),
   sharp,
-  plugins: [
-    payloadCloudPlugin(),
-    // storage-adapter-placeholder
-  ],
-  cors: [
-    'http://localhost:5173',
-    'http://localhost:3001',
-    'http://localhost:3000',
-  ],
-  csrf: [
-    'http://localhost:5173',
-    'http://localhost:3001', 
-    'http://localhost:3000',
-  ],
+  plugins: [payloadCloudPlugin()],
+  cors: ['http://localhost:5173', 'http://localhost:3001', 'http://localhost:3000'],
+  csrf: ['http://localhost:5173', 'http://localhost:3001', 'http://localhost:3000'],
 })

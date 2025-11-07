@@ -89,8 +89,12 @@ export const contactService = {
   // Créer un nouveau contact
   async createContact(data: ContactFormData): Promise<Contact> {
     try {
-      const response = await api.post<Contact>('/contacts', data);
-      return response.data;
+      const response = await api.post<{ doc: Contact }>(
+        '/contacts',
+        data
+      );
+      // ✅ Extraire le doc
+      return response.data.doc;
     } catch (error: any) {
       throw new Error(
         error.response?.data?.message || 
@@ -102,8 +106,12 @@ export const contactService = {
   // Mettre à jour un contact
   async updateContact(id: string, data: Partial<ContactFormData>): Promise<Contact> {
     try {
-      const response = await api.patch<Contact>(`/contacts/${id}`, data);
-      return response.data;
+      const response = await api.patch<{ doc: Contact }>(
+        `/contacts/${id}`,
+        data
+      );
+      // ✅ Extraire le doc
+      return response.data.doc;
     } catch (error: any) {
       throw new Error(
         error.response?.data?.message || 
@@ -127,16 +135,24 @@ export const contactService = {
   // Ajouter une interaction à un contact
   async addInteraction(contactId: string, interaction: any): Promise<Contact> {
     try {
+      console.log('🟥 [Service] addInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
-      const updatedInteractions = [...(contact.interactions || []), interaction];
+      console.log('🟥 [Service] addInteraction: Contact chargé, interactions avant:', contact.interactions);
       
-      return await this.updateContact(contactId, {
+      const updatedInteractions = [...(contact.interactions || []), interaction];
+      console.log('🟥 [Service] addInteraction: Interactions après ajout:', updatedInteractions);
+      
+      const result = await this.updateContact(contactId, {
         interactions: updatedInteractions,
-      });
+      } as ContactFormData);
+      
+      console.log('🟥 [Service] addInteraction: Résultat final:', result);
+      return result;
     } catch (error: any) {
+      console.error('🟥 [Service] addInteraction: Erreur complète:', error);
       throw new Error(
         error.response?.data?.message || 
-        'Erreur lors de l\'ajout de l\'interaction'
+        "Erreur lors de l'ajout de l'interaction"
       );
     }
   },
@@ -144,18 +160,26 @@ export const contactService = {
   // Supprimer une interaction
   async deleteInteraction(contactId: string, interactionId: string): Promise<Contact> {
     try {
+      console.log('🟥 [Service] deleteInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
+      console.log('🟥 [Service] deleteInteraction: Contact chargé, interactions avant:', contact.interactions);
+      
       const updatedInteractions = (contact.interactions || []).filter(
         (i) => i.id !== interactionId
       );
+      console.log('🟥 [Service] deleteInteraction: Interactions après filtre:', updatedInteractions);
       
-      return await this.updateContact(contactId, {
+      const result = await this.updateContact(contactId, {
         interactions: updatedInteractions,
-      });
+      } as ContactFormData);
+      
+      console.log('🟥 [Service] deleteInteraction: Résultat final:', result);
+      return result;
     } catch (error: any) {
+      console.error('🟥 [Service] deleteInteraction: Erreur complète:', error);
       throw new Error(
         error.response?.data?.message || 
-        'Erreur lors de la suppression de l\'interaction'
+        "Erreur lors de la suppression de l'interaction"
       );
     }
   },
@@ -167,18 +191,26 @@ export const contactService = {
     updatedData: any
   ): Promise<Contact> {
     try {
+      console.log('🟥 [Service] updateInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
+      console.log('🟥 [Service] updateInteraction: Contact chargé, interactions avant:', contact.interactions);
+      
       const updatedInteractions = (contact.interactions || []).map((i) =>
         i.id === interactionId ? { ...i, ...updatedData } : i
       );
+      console.log('🟥 [Service] updateInteraction: Interactions après mise à jour:', updatedInteractions);
       
-      return await this.updateContact(contactId, {
+      const result = await this.updateContact(contactId, {
         interactions: updatedInteractions,
-      });
+      } as ContactFormData);
+      
+      console.log('🟥 [Service] updateInteraction: Résultat final:', result);
+      return result;
     } catch (error: any) {
+      console.error('🟥 [Service] updateInteraction: Erreur complète:', error);
       throw new Error(
         error.response?.data?.message || 
-        'Erreur lors de la mise à jour de l\'interaction'
+        "Erreur lors de la mise à jour de l'interaction"
       );
     }
   },

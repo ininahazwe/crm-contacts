@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Trash2, Edit2, Plus } from 'lucide-react';
+import { Trash2, Plus, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import type { Interaction } from '../../types';
+import { mediaService } from '../../services/mediaService';
+import { FileUploadInput } from '../ui/FileUploadInput';
 
 interface ContactTimelineProps {
   interactions: Interaction[];
-  onAddInteraction: (interaction: Interaction) => void;
-  onDeleteInteraction: (id: string) => void;
-  onUpdateInteraction: (id: string, data: Partial<Interaction>) => void;
+  onAddInteraction: (interaction: Interaction) => Promise<void>;
+  onDeleteInteraction: (id: string) => Promise<void>;
+  onUpdateInteraction: (id: string, data: Partial<Interaction>) => Promise<void>;
   contactId: string;
 }
 
@@ -20,7 +22,9 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
   contactId,
 }) => {
   const [isAddingInteraction, setIsAddingInteraction] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [formData, setFormData] = useState({
     type: 'email' as const,
     date: new Date().toISOString().split('T')[0],
@@ -35,31 +39,71 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
     { value: 'other', label: '📝 Autre' },
   ];
 
-  const handleAddInteraction = () => {
+  const handleAddInteraction = async () => {
     if (!formData.notes.trim()) {
       alert('Veuillez entrer une note');
       return;
     }
 
-    const newInteraction: Interaction = {
-      id: Date.now().toString(),
-      date: new Date(formData.date).toISOString(),
-      type: formData.type,
-      notes: formData.notes,
-    };
+    try {
+      setIsLoading(true);
+      let attachments: any[] = [];
 
-    onAddInteraction(newInteraction);
-    setFormData({
-      type: 'email',
-      date: new Date().toISOString().split('T')[0],
-      notes: '',
-    });
-    setIsAddingInteraction(false);
+      // 1️⃣ Upload les fichiers si y en a
+      if (selectedFiles.length > 0) {
+        setUploadProgress(0);
+        console.log('📤 Upload de', selectedFiles.length, 'fichiers');
+        
+        attachments = await mediaService.uploadMultiple(
+          selectedFiles,
+          `Interaction - ${new Date().toLocaleDateString()}`
+        );
+        
+        setUploadProgress(100);
+        console.log('✅ Fichiers uploadés:', attachments);
+      }
+
+      // 2️⃣ Crée l'interaction avec les fichiers
+      const newInteraction: Interaction = {
+        id: Date.now().toString(),
+        date: new Date(formData.date).toISOString(),
+        type: formData.type,
+        notes: formData.notes,
+        attachments: attachments,  // ✅ Ajouter les fichiers
+      };
+
+      console.log('📝 Création interaction avec attachments:', newInteraction);
+      await onAddInteraction(newInteraction);
+
+      // 3️⃣ Réinitialiser le formulaire
+      setFormData({
+        type: 'email',
+        date: new Date().toISOString().split('T')[0],
+        notes: '',
+      });
+      setSelectedFiles([]);
+      setUploadProgress(0);
+      setIsAddingInteraction(false);
+    } catch (error) {
+      console.error('Erreur lors de l\'ajout de l\'interaction:', error);
+      alert('Erreur lors de l\'ajout de l\'interaction');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleDeleteInteraction = (id: string) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer cette interaction ?')) {
-      onDeleteInteraction(id);
+  const handleDeleteInteraction = async (id: string) => {
+    if (!confirm('Êtes-vous sûr de vouloir supprimer cette interaction ?')) {
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      await onDeleteInteraction(id);
+    } catch (error) {
+      console.error('Erreur lors de la suppression de l\'interaction:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -119,6 +163,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
         </h3>
         <button
           onClick={() => setIsAddingInteraction(!isAddingInteraction)}
+          disabled={isLoading}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -129,8 +174,10 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
             border: 'none',
             borderRadius: 'var(--radius-2xl)',
             fontWeight: '600',
-            cursor: 'pointer',
+            cursor: isLoading ? 'not-allowed' : 'pointer',
             fontSize: '0.875rem',
+            opacity: isLoading ? 0.6 : 1,
+            transition: 'all 0.2s',
           }}
         >
           <Plus className="w-4 h-4" />
@@ -151,6 +198,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
             gap: '1rem',
           }}
         >
+          {/* Type et Date */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div>
               <label style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-neutral-700)' }}>
@@ -161,12 +209,16 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 onChange={(e) =>
                   setFormData({ ...formData, type: e.target.value as any })
                 }
+                disabled={isLoading}
                 style={{
                   width: '100%',
                   marginTop: '0.5rem',
                   padding: '0.625rem',
                   border: '2px solid var(--color-neutral-200)',
                   borderRadius: 'var(--radius-xl)',
+                  backgroundColor: 'white',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
+                  opacity: isLoading ? 0.6 : 1,
                 }}
               >
                 {interactionTypes.map((t) => (
@@ -185,17 +237,22 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 type="date"
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                disabled={isLoading}
                 style={{
                   width: '100%',
                   marginTop: '0.5rem',
                   padding: '0.625rem',
                   border: '2px solid var(--color-neutral-200)',
                   borderRadius: 'var(--radius-xl)',
+                  backgroundColor: 'white',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
+                  opacity: isLoading ? 0.6 : 1,
                 }}
               />
             </div>
           </div>
 
+          {/* Notes */}
           <div>
             <label style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-neutral-700)' }}>
               Notes
@@ -204,6 +261,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
               value={formData.notes}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Décrivez l'interaction..."
+              disabled={isLoading}
               style={{
                 width: '100%',
                 marginTop: '0.5rem',
@@ -212,13 +270,59 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 borderRadius: 'var(--radius-xl)',
                 minHeight: '80px',
                 fontFamily: 'inherit',
+                cursor: isLoading ? 'not-allowed' : 'text',
+                opacity: isLoading ? 0.6 : 1,
               }}
             />
           </div>
 
+          {/* Upload des fichiers */}
+          <div>
+            <label style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-neutral-700)', marginBottom: '0.5rem', display: 'block' }}>
+              Fichiers (optionnel)
+            </label>
+            <FileUploadInput
+              files={selectedFiles}
+              onFilesChange={setSelectedFiles}
+              maxFiles={5}
+              maxSize={10 * 1024 * 1024}
+            />
+          </div>
+
+          {/* Barre de progression */}
+          {uploadProgress > 0 && uploadProgress < 100 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div
+                style={{
+                  height: '4px',
+                  backgroundColor: 'var(--color-neutral-200)',
+                  borderRadius: 'var(--radius-xl)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    backgroundColor: 'var(--color-primary-500)',
+                    width: `${uploadProgress}%`,
+                    transition: 'width 0.3s',
+                  }}
+                />
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--color-neutral-600)', margin: 0 }}>
+                Upload en cours... {uploadProgress}%
+              </p>
+            </div>
+          )}
+
+          {/* Boutons */}
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
             <button
-              onClick={() => setIsAddingInteraction(false)}
+              onClick={() => {
+                setIsAddingInteraction(false);
+                setSelectedFiles([]);
+              }}
+              disabled={isLoading}
               style={{
                 padding: '0.625rem 1rem',
                 backgroundColor: 'var(--color-neutral-100)',
@@ -226,13 +330,15 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-xl)',
                 fontWeight: '600',
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                opacity: isLoading ? 0.6 : 1,
               }}
             >
               Annuler
             </button>
             <button
               onClick={handleAddInteraction}
+              disabled={isLoading}
               style={{
                 padding: '0.625rem 1rem',
                 backgroundColor: 'var(--color-primary-500)',
@@ -240,10 +346,11 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-xl)',
                 fontWeight: '600',
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                opacity: isLoading ? 0.6 : 1,
               }}
             >
-              Ajouter
+              {isLoading ? 'Upload...' : 'Ajouter'}
             </button>
           </div>
         </div>
@@ -271,53 +378,67 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 borderLeft: '3px solid var(--color-primary-500)',
                 borderRadius: 'var(--radius-xl)',
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
+                flexDirection: 'column',
+                gap: '0.75rem',
+                opacity: isLoading ? 0.6 : 1,
+                transition: 'all 0.2s',
               }}
             >
-              <div style={{ flex: 1 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    marginBottom: '0.5rem',
-                  }}
-                >
-                  <span style={{ fontSize: '1.25rem' }}>{getTypeIcon(interaction.type)}</span>
-                  <span style={{ fontWeight: '600', color: 'var(--color-dark)' }}>
-                    {getTypeLabel(interaction.type)}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-neutral-600)' }}>
-                    {format(new Date(interaction.date), 'dd MMM yyyy à HH:mm', { locale: fr })}
-                  </span>
+              {/* Header interaction */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      marginBottom: '0.5rem',
+                    }}
+                  >
+                    <span style={{ fontSize: '1.25rem' }}>{getTypeIcon(interaction.type)}</span>
+                    <span style={{ fontWeight: '600', color: 'var(--color-dark)' }}>
+                      {getTypeLabel(interaction.type)}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--color-neutral-600)' }}>
+                      {format(new Date(interaction.date), 'dd MMM yyyy à HH:mm', { locale: fr })}
+                    </span>
+                  </div>
+                  <p
+                    style={{
+                      color: 'var(--color-neutral-700)',
+                      margin: 0,
+                      fontSize: '0.875rem',
+                      lineHeight: '1.5',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {interaction.notes}
+                  </p>
                 </div>
-                <p
-                  style={{
-                    color: 'var(--color-neutral-700)',
-                    margin: 0,
-                    fontSize: '0.875rem',
-                    lineHeight: '1.5',
-                  }}
-                >
-                  {interaction.notes}
-                </p>
-              </div>
 
-              {/* Boutons d'action */}
-              <div style={{ display: 'flex', gap: '0.5rem', marginLeft: '1rem' }}>
+                {/* Bouton suppression */}
                 <button
                   onClick={() => handleDeleteInteraction(interaction.id!)}
+                  disabled={isLoading}
                   style={{
                     padding: '0.5rem',
                     backgroundColor: 'transparent',
                     border: 'none',
-                    cursor: 'pointer',
+                    cursor: isLoading ? 'not-allowed' : 'pointer',
                     color: 'var(--color-neutral-600)',
                     transition: 'all 0.2s',
+                    opacity: isLoading ? 0.5 : 1,
                   }}
                   onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.color = '#ef5350';
+                    if (!isLoading) {
+                      (e.currentTarget as HTMLButtonElement).style.color = '#ef5350';
+                    }
                   }}
                   onMouseLeave={(e) => {
                     (e.currentTarget as HTMLButtonElement).style.color = 'var(--color-neutral-600)';
@@ -326,6 +447,55 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Fichiers attachés */}
+              {interaction.attachments && interaction.attachments.length > 0 && (
+                <div
+                  style={{
+                    padding: '0.75rem',
+                    backgroundColor: 'var(--color-primary-50)',
+                    borderRadius: 'var(--radius-xl)',
+                    borderLeft: '2px solid var(--color-primary-300)',
+                  }}
+                >
+                  <p style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-primary-800)', margin: '0 0 0.5rem 0' }}>
+                    📎 Fichiers attachés ({interaction.attachments.length})
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {interaction.attachments.map((file, idx) => (
+                      <a
+                        key={idx}
+                        href={file.url || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          color: 'var(--color-primary-600)',
+                          textDecoration: 'none',
+                          fontSize: '0.875rem',
+                          padding: '0.5rem 0.75rem',
+                          backgroundColor: 'white',
+                          borderRadius: 'var(--radius-xl)',
+                          transition: 'all 0.2s',
+                        }}
+                        onMouseEnter={(e) => {
+                          (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'var(--color-primary-100)';
+                        }}
+                        onMouseLeave={(e) => {
+                          (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'white';
+                        }}
+                      >
+                        <Download className="w-3 h-3" />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {file.filename || 'Fichier'}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ))
         )}

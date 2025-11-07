@@ -1,4 +1,4 @@
-import { CollectionConfig } from 'payload/types';
+import { CollectionConfig } from "payload";
 
 const Contacts: CollectionConfig = {
   slug: 'contacts',
@@ -182,6 +182,12 @@ const Contacts: CollectionConfig = {
         description: 'Se remplit automatiquement avec la dernière interaction',
         readOnly: true,
       },
+    },
+    {
+      name: 'attachments',
+      type: 'relationship',
+      relationTo: 'media',
+      hasMany: true,
     },
   ],
   hooks: {
