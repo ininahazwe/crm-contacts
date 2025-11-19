@@ -1,27 +1,15 @@
-// Types pour l'authentification
+// Types pour l'authentification Strapi
 export interface User {
   id: number;
   email: string;
-  updatedAt: string;
-  createdAt: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?: Array<{
-    id: string;
-    createdAt?: string | null;
-    expiresAt: string;
-  }> | null;
-  password?: string | null;
+  username?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AuthResponse {
-  message?: string;
-  user: User;
   token: string;
+  user: User;
   exp?: number;
 }
 
@@ -32,15 +20,11 @@ export interface LoginCredentials {
 
 // Types pour les contacts
 export interface Interaction {
-  id?: string;
+  id?: string | number;
   date: string;
   type: 'call' | 'meeting' | 'email' | 'encrypted' | 'other';
   notes: string;
   attachments?: Media[];
-}
-
-export interface InteractionWithFile extends Interaction {
-  files?: File[];  // ✅ Pour le formulaire côté client
 }
 
 export interface Tag {
@@ -60,12 +44,14 @@ export interface Contact {
   sensitivity: 'low' | 'medium' | 'high';
   reliability: 'low' | 'medium' | 'high';
   status: 'potential' | 'active' | 'verified' | 'inactive';
+  statut?: 'potential' | 'active' | 'verified' | 'inactive'; // Backward compat
   tags?: Tag[];
-  notes?: string;
+  notes_confidentielles?: string;
   interactions?: Interaction[];
   lastContact?: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  publishedAt?: string;
 }
 
 export interface ContactFormData {
@@ -78,9 +64,10 @@ export interface ContactFormData {
   phone?: string;
   sensitivity: 'low' | 'medium' | 'high';
   reliability: 'low' | 'medium' | 'high';
-  status: 'potential' | 'active' | 'verified' | 'inactive';
+  status?: 'potential' | 'active' | 'verified' | 'inactive';
+  statut?: 'potential' | 'active' | 'verified' | 'inactive'; // Backward compat
   tags?: Tag[];
-  notes?: string;
+  notes_confidentielles?: string;
   interactions?: Interaction[];
 }
 
@@ -97,33 +84,21 @@ export interface ContactsResponse {
   nextPage: number | null;
 }
 
-// Types pour les filtres - MIS À JOUR
 export interface ContactFilters {
-  // Pagination
   page?: number;
   limit?: number;
-
-  // Recherche texte
   search?: string;
-
-  // Filtres simples (énums)
   sensitivity?: 'low' | 'medium' | 'high';
   reliability?: 'low' | 'medium' | 'high';
   status?: 'potential' | 'active' | 'verified' | 'inactive';
-
-  // Filtres texte
+  statut?: 'potential' | 'active' | 'verified' | 'inactive';
   organization?: string;
-
-  // Filtres de dates
-  dateFrom?: string;  // ISO format: "2025-01-15T00:00:00.000Z"
-  dateTo?: string;    // ISO format: "2025-12-31T23:59:59.999Z"
-
-  // Filtres booléens
+  dateFrom?: string;
+  dateTo?: string;
   hasNotes?: boolean;
-
-  // Filtres multiples (future)
   tags?: string[];
 }
+
 export interface Media {
   id: number;
   alt: string;

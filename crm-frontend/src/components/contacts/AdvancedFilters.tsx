@@ -39,7 +39,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
       search: '',
       sensitivity: undefined,
       reliability: undefined,
-      status: undefined,
+      statut: undefined,
       organization: undefined,
       dateFrom: undefined,
       dateTo: undefined,
@@ -177,19 +177,19 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
               📊 Statut
             </label>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {['potential', 'active', 'verified', 'inactive'].map((status) => (
-                <label key={status} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+              {['potential', 'active', 'verified', 'inactive'].map((statut) => (
+                <label key={statut} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
-                    checked={filters.status === status}
-                    onChange={() => handleFilterChange('status', filters.status === status ? undefined : status)}
+                    checked={filters.statut === statut}
+                    onChange={() => handleFilterChange('statut', filters.statut === statut ? undefined : statut)}
                     style={{ cursor: 'pointer' }}
                   />
                   <span style={{ fontSize: '0.875rem', color: 'var(--color-neutral-700)' }}>
-                    {status === 'potential' && '🎯 Potentiel'}
-                    {status === 'active' && '✅ Actif'}
-                    {status === 'verified' && '✓ Vérifié'}
-                    {status === 'inactive' && '❌ Inactif'}
+                    {statut === 'potential' && '🎯 Potentiel'}
+                    {statut === 'active' && '✅ Actif'}
+                    {statut === 'verified' && '✓ Vérifié'}
+                    {statut === 'inactive' && '❌ Inactif'}
                   </span>
                 </label>
               ))}

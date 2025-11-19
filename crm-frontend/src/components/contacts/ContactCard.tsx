@@ -1,9 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Contact } from '../../types';
 import { Mail, Phone, Building2, Calendar, Edit, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import type { Contact } from '../../types';
 
 interface ContactCardProps {
   contact: Contact;
@@ -24,14 +24,14 @@ export const ContactCard: React.FC<ContactCardProps> = ({ contact, onEdit, onDel
     return <span className={`badge ${badge.class}`}>{badge.label}</span>;
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (statut: string) => {
     const statuses: Record<string, string> = {
       potential: 'Potentiel',
       active: 'Actif',
       verified: 'Vérifié',
       inactive: 'Inactif',
     };
-    return statuses[status] || status;
+    return statuses[statut] || statut;
   };
 
   const getInitials = () => {

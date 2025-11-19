@@ -84,7 +84,7 @@ export const ContactDetailPage: React.FC = () => {
     try {
       setIsOperating(true);
       const updated = await contactService.addInteraction(contact.id, interaction);
-      setContact(updated);
+      setContact(updated);  // ✅ Mettre à jour le state immédiatement
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur lors de l\'ajout';
       console.error('Erreur lors de l\'ajout d\'interaction:', err);
@@ -100,21 +100,11 @@ export const ContactDetailPage: React.FC = () => {
 
     try {
       setIsOperating(true);
-      console.log('🔴 [1] handleDeleteInteraction appelé avec ID:', interactionId);
-      console.log('🔴 [2] Contact AVANT suppression:', contact);
-
       const updated = await contactService.deleteInteraction(contact.id, interactionId);
-      console.log('🔴 [3] Contact retourné du service:', updated);
-      console.log('🔴 [4] Interactions retournées:', updated.interactions);
-
-      console.log('🔴 [5] Appel de setContact avec:', updated);
-      setContact(updated);
-
-      console.log('🔴 [6] setContact appelé - vérification:', contact);
+      setContact(updated);  // ✅ Mettre à jour
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la suppression';
-      console.error('Erreur lors de la suppression d\'interaction:', err);
-      alert(errorMessage);
+      console.error('Erreur:', err);
+      alert('Erreur lors de la suppression');
       throw err;
     } finally {
       setIsOperating(false);
@@ -127,12 +117,10 @@ export const ContactDetailPage: React.FC = () => {
     try {
       setIsOperating(true);
       const updated = await contactService.updateInteraction(contact.id, interactionId, data);
-      // ✅ Mettre à jour l'état local avec le contact mis à jour du serveur
-      setContact(updated);
+      setContact(updated);  // ✅ Mettre à jour
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la mise à jour';
-      console.error('Erreur lors de la mise à jour d\'interaction:', err);
-      alert(errorMessage);
+      console.error('Erreur:', err);
+      alert('Erreur lors de la mise à jour');
       throw err;
     } finally {
       setIsOperating(false);

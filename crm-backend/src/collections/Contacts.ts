@@ -130,7 +130,7 @@ const Contacts: CollectionConfig = {
       ],
     },
     {
-      name: 'notes',
+      name: 'notes_confidentielles',
       type: 'textarea',
       label: 'Notes confidentielles',
       admin: {

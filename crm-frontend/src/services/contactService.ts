@@ -1,341 +1,286 @@
-// Service de gestion des contacts - Adapté pour Strapi v4
-// Basé sur API Strapi avec authentification JWT
-
 import api from './api';
 import type { Contact, ContactsResponse, ContactFormData, ContactFilters } from '../types';
 
-/**
- * Service de gestion des contacts - Strapi v4
- * Endpoints: /api/contacts, /api/contacts/:id
- * 
- * NOTA: Strapi utilise un format de réponse différent de Payload :
- * - Response: { data: [...], meta: { pagination: {...} } }
- * - Pagination: page, pageSize, pageCount, total
- * - Filtres: filters[field][$operator]=value
- */
+function transformStrapiContact(data: any): Contact {
+  return {
+    id: data.documentId || data.id,
+    firstName: data.firstName || '',
+    lastName: data.lastName || '',
+    alias: data.alias,
+    organization: data.organization,
+    position: data.position,
+    email: data.email,
+    phone: data.phone,
+    sensitivity: data.sensitivity || 'low',
+    reliability: data.reliability || 'medium',
+    status: data.statut || 'potential',
+    tags: data.tags ? (typeof data.tags === 'string' ? data.tags.split(',').map(t => ({ tag: t.trim() })) : data.tags) : [],
+    notes_confidentielles: data.notes_confidentielles,
+    interactions: data.interactions || [],
+    lastContact: data.lastContact,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+    publishedAt: data.publishedAt,
+  };
+}
+
+function transformStrapiContactsResponse(response: any): ContactsResponse {
+  return {
+    docs: (response.data || []).map((item: any) => transformStrapiContact(item)),
+    totalDocs: response.meta?.pagination?.total || 0,
+    limit: response.meta?.pagination?.pageSize || 20,
+    totalPages: response.meta?.pagination?.pageCount || 1,
+    page: response.meta?.pagination?.page || 1,
+    pagingCounter: ((response.meta?.pagination?.page || 1) - 1) * (response.meta?.pagination?.pageSize || 20) + 1,
+    hasPrevPage: (response.meta?.pagination?.page || 1) > 1,
+    hasNextPage: (response.meta?.pagination?.page || 1) < (response.meta?.pagination?.pageCount || 1),
+    prevPage: (response.meta?.pagination?.page || 1) > 1 ? (response.meta?.pagination?.page || 1) - 1 : null,
+    nextPage: (response.meta?.pagination?.page || 1) < (response.meta?.pagination?.pageCount || 1) ? (response.meta?.pagination?.page || 1) + 1 : null,
+  };
+}
+
 export const contactService = {
-  /**
-   * Récupérer tous les contacts avec filtres et pagination
-   * GET /api/contacts?pagination[pageSize]=20&pagination[page]=1&filters[...]=value
-   */
   async getContacts(filters: ContactFilters = {}): Promise<ContactsResponse> {
     try {
       const params: any = {
-        'pagination[pageSize]': filters.limit || 20,
-        'pagination[page]': filters.page || 1,
-        'sort': '-createdAt',
+        pagination: {
+          page: filters.page || 1,
+          pageSize: filters.limit || 20,
+        },
       };
 
-      // RECHERCHE TEXTE (OR sur plusieurs champs)
       if (filters.search) {
-        const search = filters.search;
-        params['filters[$or][0][firstName][$containsi]'] = search;
-        params['filters[$or][1][lastName][$containsi]'] = search;
-        params['filters[$or][2][organization][$containsi]'] = search;
-        params['filters[$or][3][email][$containsi]'] = search;
+        params.filters = {
+          $or: [
+            { firstName: { $contains: filters.search } },
+            { lastName: { $contains: filters.search } },
+            { organization: { $contains: filters.search } },
+            { email: { $contains: filters.search } },
+          ],
+        };
       }
 
-      // SENSIBILITÉ
-      if (filters.sensitivity) {
-        params['filters[sensitivity][$eq]'] = filters.sensitivity;
+      if (filters.sensitivity || filters.reliability || filters.status || filters.organization) {
+        if (!params.filters) params.filters = {};
+        if (filters.sensitivity) params.filters.sensitivity = { $eq: filters.sensitivity };
+        if (filters.reliability) params.filters.reliability = { $eq: filters.reliability };
+        if (filters.status) params.filters.statut = { $eq: filters.status };
+        if (filters.organization) params.filters.organization = { $contains: filters.organization };
       }
 
-      // FIABILITÉ
-      if (filters.reliability) {
-        params['filters[reliability][$eq]'] = filters.reliability;
-      }
-
-      // STATUT
-      if (filters.status) {
-        params['filters[status][$eq]'] = filters.status;
-      }
-
-      // ORGANISATION
-      if (filters.organization) {
-        params['filters[organization][$containsi]'] = filters.organization;
-      }
-
-      // DATES - DE
-      if (filters.dateFrom) {
-        params['filters[lastContact][$gte]'] = new Date(filters.dateFrom).toISOString();
-      }
-
-      // DATES - À
-      if (filters.dateTo) {
-        params['filters[lastContact][$lte]'] = new Date(filters.dateTo).toISOString();
-      }
-
-      // NOTES
-      if (filters.hasNotes !== undefined) {
-        if (filters.hasNotes) {
-          params['filters[notes][$ne]'] = null;
-        } else {
-          params['filters[notes][$eq]'] = null;
+      if (filters.dateFrom || filters.dateTo) {
+        if (!params.filters) params.filters = {};
+        if (filters.dateFrom) {
+          params.filters.updatedAt = { $gte: new Date(filters.dateFrom).toISOString() };
+        }
+        if (filters.dateTo) {
+          params.filters.updatedAt = { $lte: new Date(filters.dateTo).toISOString() };
         }
       }
 
-      // TAGS (future) - adapter selon votre structure de tags dans Strapi
-      if (filters.tags && filters.tags.length > 0) {
-        params['filters[tags][$in]'] = filters.tags.join(',');
+      if (filters.hasNotes !== undefined) {
+        if (!params.filters) params.filters = {};
+        if (filters.hasNotes) {
+          params.filters.notes_confidentielles = { $notNull: true };
+        } else {
+          params.filters.notes_confidentielles = { $null: true };
+        }
       }
 
-      const response = await api.get<any>('/contacts', { params });
-
-      // Adapter la réponse Strapi au format attendu par le frontend
-      return {
-        docs: response.data.data,
-        totalDocs: response.data.meta.pagination.total,
-        limit: response.data.meta.pagination.pageSize,
-        totalPages: response.data.meta.pagination.pageCount,
-        page: response.data.meta.pagination.page,
-        pagingCounter: (response.data.meta.pagination.page - 1) * response.data.meta.pagination.pageSize + 1,
-        hasPrevPage: response.data.meta.pagination.page > 1,
-        hasNextPage:
-          response.data.meta.pagination.page <
-          response.data.meta.pagination.pageCount,
-        prevPage:
-          response.data.meta.pagination.page > 1
-            ? response.data.meta.pagination.page - 1
-            : null,
-        nextPage:
-          response.data.meta.pagination.page <
-          response.data.meta.pagination.pageCount
-            ? response.data.meta.pagination.page + 1
-            : null,
-      };
+      const response = await api.get('/contacts?populate=interactions', { params });
+      return transformStrapiContactsResponse(response.data);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.error?.message ||
-        'Erreur lors de la récupération des contacts'
-      );
+      throw new Error(error.response?.data?.error?.message || 'Erreur');
     }
   },
 
-  /**
-   * Récupérer un contact par ID
-   * GET /api/contacts/:id
-   */
   async getContactById(id: string): Promise<Contact> {
     try {
-      const response = await api.get<any>(`/contacts/${id}`);
-      return response.data.data;
+      const response = await api.get(`/contacts/${id}?populate=interactions`);
+      return transformStrapiContact(response.data.data);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.error?.message ||
-        'Erreur lors de la récupération du contact'
-      );
+      throw new Error(error.response?.data?.error?.message || 'Erreur');
     }
   },
 
-  /**
-   * Créer un nouveau contact
-   * POST /api/contacts
-   */
   async createContact(data: ContactFormData): Promise<Contact> {
     try {
-      const response = await api.post<any>('/contacts', {
-        data,
-      });
-      return response.data.data;
+      const cleanData: any = {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        alias: data.alias || null,
+        organization: data.organization || null,
+        position: data.position || null,
+        email: data.email || null,
+        phone: data.phone || null,
+        sensitivity: data.sensitivity || 'low',
+        reliability: data.reliability || 'medium',
+        statut: data.statut || 'potential',
+        publishedAt: new Date().toISOString(),
+      };
+
+      // ✅ Envoyer les tags (converti en string)
+      if (data.tags && Array.isArray(data.tags) && data.tags.length > 0) {
+        cleanData.tags = data.tags
+          .map((t: any) => typeof t === 'string' ? t : t.tag)
+          .filter((t: string) => t && t.length > 0)
+          .join(',');
+      } else {
+        cleanData.tags = null;
+      }
+
+      // ✅ Envoyer les notes confidentielles (même si vide)
+      cleanData.notes_confidentielles = data.notes_confidentielles && typeof data.notes_confidentielles === 'string' && data.notes_confidentielles.trim() 
+        ? data.notes_confidentielles.trim() 
+        : null;
+
+      // ✅ Envoyer les interactions
+      if (data.interactions && Array.isArray(data.interactions) && data.interactions.length > 0) {
+        cleanData.interactions = data.interactions.map((i: any) => ({
+          date: i.date,
+          type: i.type,
+          notes: i.notes,
+          attachments: i.attachments || [],
+        }));
+      } else {
+        cleanData.interactions = [];
+      }
+
+      console.log('🟢 [contactService] createContact - Données envoyées:', cleanData);
+      const response = await api.post('/contacts?populate=interactions', { data: cleanData });
+      console.log('🟢 [contactService] createContact - Réponse:', response.data.data);
+      return transformStrapiContact(response.data.data);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.error?.message ||
-        'Erreur lors de la création du contact'
-      );
+      console.error('🔴 [contactService] createContact - Erreur:', error.response?.data || error.message);
+      throw new Error(error.response?.data?.error?.message || 'Erreur');
     }
   },
 
-  /**
-   * Mettre à jour un contact
-   * PUT /api/contacts/:id
-   */
-  async updateContact(
-    id: string,
-    data: Partial<ContactFormData>
-  ): Promise<Contact> {
+  async updateContact(id: string, data: Partial<ContactFormData>): Promise<Contact> {
     try {
-      const response = await api.put<any>(`/contacts/${id}`, {
-        data,
+      const cleanData: any = {};
+
+      // ✅ Traiter chaque champ individuellement
+      Object.keys(data).forEach((key) => {
+        const value = data[key as keyof typeof data];
+
+        if (key === 'tags' && Array.isArray(value)) {
+          // ✅ Tags: convertir en string
+          if (value.length > 0) {
+            cleanData.tags = value
+              .map((t: any) => typeof t === 'string' ? t : t.tag)
+              .filter((t: string) => t && t.length > 0)
+              .join(',');
+          } else {
+            cleanData.tags = null;
+          }
+        } else if (key === 'notes_confidentielles') {
+          // ✅ FIX: Chercher 'notes_confidentielles' (pas 'notes')
+          cleanData.notes_confidentielles = value && typeof value === 'string' && value.trim() 
+            ? value.trim() 
+            : null;
+        } else if (key === 'interactions' && Array.isArray(value)) {
+          // ✅ Interactions: mapper correctement
+          if (value.length > 0) {
+            cleanData.interactions = value.map((i: any) => ({
+              date: i.date,
+              type: i.type,
+              notes: i.notes,
+              attachments: i.attachments || [],
+            }));
+          } else {
+            cleanData.interactions = [];
+          }
+        } else if (value !== undefined && value !== null && value !== '') {
+          // ✅ Autres champs: ignorer les vides
+          cleanData[key] = value;
+        }
       });
-      return response.data.data;
+
+      console.log('🟢 [contactService] updateContact - Données envoyées:', cleanData);
+      const response = await api.put(`/contacts/${id}?populate=interactions`, { data: cleanData });
+      console.log('🟢 [contactService] updateContact - Réponse:', response.data.data);
+      return transformStrapiContact(response.data.data);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.error?.message ||
-        'Erreur lors de la mise à jour du contact'
-      );
+      console.error('🔴 [contactService] updateContact - Erreur:', error.response?.data || error.message);
+      throw new Error(error.response?.data?.error?.message || 'Erreur');
     }
   },
 
-  /**
-   * Supprimer un contact
-   * DELETE /api/contacts/:id
-   */
   async deleteContact(id: string): Promise<void> {
     try {
       await api.delete(`/contacts/${id}`);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.error?.message ||
-        'Erreur lors de la suppression du contact'
-      );
+      throw new Error(error.response?.data?.error?.message || 'Erreur');
     }
   },
 
-  /**
-   * Ajouter une interaction à un contact
-   * PUT /api/contacts/:id (mise à jour du tableau interactions)
-   */
   async addInteraction(contactId: string, interaction: any): Promise<Contact> {
     try {
-      console.log('🟥 [Service] addInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
-      console.log('🟥 [Service] addInteraction: Contact chargé, interactions avant:', contact.interactions);
 
-      const updatedInteractions = [...(contact.interactions || []), interaction];
-      console.log('🟥 [Service] addInteraction: Interactions après ajout:', updatedInteractions);
+      const isoDate = interaction.date?.includes('T') 
+        ? interaction.date 
+        : new Date(interaction.date || new Date()).toISOString();
 
-      const result = await this.updateContact(contactId, {
+      const cleanedInteraction = {
+        date: isoDate,
+        type: interaction.type || 'other',
+        notes: String(interaction.notes || '').trim(),
+        attachments: Array.isArray(interaction.attachments) ? interaction.attachments : [],
+      };
+
+      const updatedInteractions = [
+        ...(contact.interactions || []),
+        cleanedInteraction
+      ];
+
+      return this.updateContact(contactId, {
         interactions: updatedInteractions,
-      });
-
-      console.log('🟥 [Service] addInteraction: Résultat final:', result);
-      return result;
+      } as ContactFormData);
     } catch (error: any) {
-      console.error('🟥 [Service] addInteraction: Erreur complète:', error);
-      throw new Error(
-        error.response?.data?.error?.message ||
-        "Erreur lors de l'ajout de l'interaction"
-      );
+      throw new Error(error.response?.data?.error?.message || "Erreur");
     }
   },
 
-  /**
-   * Supprimer une interaction
-   * PUT /api/contacts/:id (mise à jour du tableau interactions)
-   */
-  async deleteInteraction(
-    contactId: string,
-    interactionId: string
-  ): Promise<Contact> {
+  async deleteInteraction(contactId: string, interactionId: string): Promise<Contact> {
     try {
-      console.log('🟥 [Service] deleteInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
-      console.log('🟥 [Service] deleteInteraction: Contact chargé, interactions avant:', contact.interactions);
-
-      // Filtrer l'interaction à supprimer
       const updatedInteractions = (contact.interactions || []).filter(
-        (i) => i.id !== interactionId
+        (i: any) => i.id !== interactionId && i.id !== parseInt(interactionId)
       );
-      console.log('🟥 [Service] deleteInteraction: Interactions après filtre:', updatedInteractions);
-
-      const result = await this.updateContact(contactId, {
+      
+      return this.updateContact(contactId, {
         interactions: updatedInteractions,
-      });
-
-      console.log('🟥 [Service] deleteInteraction: Résultat final:', result);
-      return result;
+      } as ContactFormData);
     } catch (error: any) {
-      console.error('🟥 [Service] deleteInteraction: Erreur complète:', error);
-      throw new Error(
-        error.response?.data?.error?.message ||
-        "Erreur lors de la suppression de l'interaction"
-      );
+      throw new Error(error.response?.data?.error?.message || "Erreur");
     }
   },
 
-  /**
-   * Mettre à jour une interaction
-   * PUT /api/contacts/:id (mise à jour du tableau interactions)
-   */
   async updateInteraction(
     contactId: string,
     interactionId: string,
     updatedData: any
   ): Promise<Contact> {
     try {
-      console.log('🟥 [Service] updateInteraction: Récupération du contact');
       const contact = await this.getContactById(contactId);
-      console.log('🟥 [Service] updateInteraction: Contact chargé, interactions avant:', contact.interactions);
-
-      // Mettre à jour l'interaction spécifique
-      const updatedInteractions = (contact.interactions || []).map((i) =>
-        i.id === interactionId ? { ...i, ...updatedData } : i
-      );
-      console.log('🟥 [Service] updateInteraction: Interactions après mise à jour:', updatedInteractions);
-
-      const result = await this.updateContact(contactId, {
-        interactions: updatedInteractions,
+      const updatedInteractions = (contact.interactions || []).map((i: any) => {
+        if (i.id === interactionId || i.id === parseInt(interactionId)) {
+          return {
+            ...i,
+            ...updatedData,
+            date: updatedData.date ? new Date(updatedData.date).toISOString() : i.date,
+          };
+        }
+        return i;
       });
-
-      console.log('🟥 [Service] updateInteraction: Résultat final:', result);
-      return result;
+      
+      return this.updateContact(contactId, {
+        interactions: updatedInteractions,
+      } as ContactFormData);
     } catch (error: any) {
-      console.error('🟥 [Service] updateInteraction: Erreur complète:', error);
-      throw new Error(
-        error.response?.data?.error?.message ||
-        "Erreur lors de la mise à jour de l'interaction"
-      );
-    }
-  },
-
-  /**
-   * Recherche full-text sur les contacts
-   * GET /api/contacts?filters[search][$containsi]=query
-   */
-  async searchContacts(query: string, limit: number = 10): Promise<Contact[]> {
-    try {
-      const params = {
-        'filters[$or][0][firstName][$containsi]': query,
-        'filters[$or][1][lastName][$containsi]': query,
-        'filters[$or][2][organization][$containsi]': query,
-        'filters[$or][3][email][$containsi]': query,
-        'pagination[pageSize]': limit,
-      };
-
-      const response = await api.get<any>('/contacts', { params });
-      return response.data.data;
-    } catch (error: any) {
-      throw new Error('Erreur lors de la recherche de contacts');
-    }
-  },
-
-  /**
-   * Obtenir les statistiques des contacts
-   */
-  async getContactsStats(): Promise<{
-    total: number;
-    byStatus: Record<string, number>;
-    bySensitivity: Record<string, number>;
-    recentlyUpdated: number;
-  }> {
-    try {
-      const response = await this.getContacts({ limit: 1000, page: 1 });
-
-      const contacts = response.docs;
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-      const stats = {
-        total: response.totalDocs,
-        byStatus: {
-          potential: contacts.filter((c) => c.status === 'potential').length,
-          active: contacts.filter((c) => c.status === 'active').length,
-          verified: contacts.filter((c) => c.status === 'verified').length,
-          inactive: contacts.filter((c) => c.status === 'inactive').length,
-        },
-        bySensitivity: {
-          low: contacts.filter((c) => c.sensitivity === 'low').length,
-          medium: contacts.filter((c) => c.sensitivity === 'medium').length,
-          high: contacts.filter((c) => c.sensitivity === 'high').length,
-        },
-        recentlyUpdated: contacts.filter(
-          (c) => new Date(c.updatedAt) > sevenDaysAgo
-        ).length,
-      };
-
-      return stats;
-    } catch (error: any) {
-      throw new Error('Erreur lors du calcul des statistiques');
+      throw new Error(error.response?.data?.error?.message || "Erreur");
     }
   },
 };

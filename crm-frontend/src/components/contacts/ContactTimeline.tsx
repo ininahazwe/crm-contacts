@@ -3,26 +3,23 @@ import { Trash2, Plus, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import type { Interaction } from '../../types';
-import { mediaService } from '../../services/mediaService';
+import { useContactInteractions } from '../../hooks/useContactInteractions';
 import { FileUploadInput } from '../ui/FileUploadInput';
 
 interface ContactTimelineProps {
-  interactions: Interaction[];
-  onAddInteraction: (interaction: Interaction) => Promise<void>;
-  onDeleteInteraction: (id: string) => Promise<void>;
-  onUpdateInteraction: (id: string, data: Partial<Interaction>) => Promise<void>;
+  initialInteractions?: Interaction[];
   contactId: string;
+  onInteractionAdded?: (interaction: Interaction) => void;
+  onInteractionDeleted?: (interactionId: string) => void;
 }
 
 export const ContactTimeline: React.FC<ContactTimelineProps> = ({
-  interactions,
-  onAddInteraction,
-  onDeleteInteraction,
-  onUpdateInteraction,
+  initialInteractions = [],
   contactId,
+  onInteractionAdded,
+  onInteractionDeleted,
 }) => {
   const [isAddingInteraction, setIsAddingInteraction] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [formData, setFormData] = useState({
@@ -31,14 +28,38 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
     notes: '',
   });
 
+  // 🎯 Utiliser le hook pour la gestion d'état
+  const {
+    interactions,
+    isLoading,
+    error: hookError,
+    addInteraction,
+    deleteInteraction,
+    updateInteraction,
+  } = useContactInteractions({
+    initialInteractions,
+    contactId,
+    onSuccess: (message) => {
+      console.log('✅ Succès:', message);
+    },
+    onError: (error) => {
+      console.error('❌ Erreur:', error.message);
+      alert(error.message);
+    },
+  });
+
   const interactionTypes = [
-    { value: 'call', label: '☎️ Appel' },
-    { value: 'meeting', label: '👥 Réunion' },
-    { value: 'email', label: '📧 Email' },
-    { value: 'encrypted', label: '🔒 Chiffré' },
-    { value: 'other', label: '📝 Autre' },
+    { value: 'call', label: 'Appel' },
+    { value: 'meeting', label:  'Réunion' },
+    { value: 'email', label: 'Email' },
+    { value: 'encrypted', label: 'Chiffres'},
+    { value: 'other', label: 'Autre' },
   ];
 
+  /**
+   * Ajouter une interaction
+   * Le hook gère la synchronisation avec le backend
+   */
   const handleAddInteraction = async () => {
     if (!formData.notes.trim()) {
       alert('Veuillez entrer une note');
@@ -46,36 +67,28 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
     }
 
     try {
-      setIsLoading(true);
-      let attachments: any[] = [];
+      console.log('🟢 [ContactTimeline] handleAddInteraction: Création');
 
-      // 1️⃣ Upload les fichiers si y en a
-      if (selectedFiles.length > 0) {
-        setUploadProgress(0);
-        console.log('📤 Upload de', selectedFiles.length, 'fichiers');
-        
-        attachments = await mediaService.uploadMultiple(
-          selectedFiles,
-          `Interaction - ${new Date().toLocaleDateString()}`
-        );
-        
-        setUploadProgress(100);
-        console.log('✅ Fichiers uploadés:', attachments);
-      }
-
-      // 2️⃣ Crée l'interaction avec les fichiers
+      // Créer l'interaction
       const newInteraction: Interaction = {
         id: Date.now().toString(),
         date: new Date(formData.date).toISOString(),
-        type: formData.type,
+        type: formData.type as any,
         notes: formData.notes,
-        attachments: attachments,  // ✅ Ajouter les fichiers
+        attachments: [],
       };
 
-      console.log('📝 Création interaction avec attachments:', newInteraction);
-      await onAddInteraction(newInteraction);
+      console.log('🟢 [ContactTimeline] Interaction créée:', newInteraction);
 
-      // 3️⃣ Réinitialiser le formulaire
+      // Le hook gère l'ajout (optimiste + backend + revalidation)
+      await addInteraction(newInteraction);
+
+      console.log('✅ [ContactTimeline] Interaction ajoutée avec succès');
+
+      // Callback optionnel
+      onInteractionAdded?.(newInteraction);
+
+      // Réinitialiser le formulaire
       setFormData({
         type: 'email',
         date: new Date().toISOString().split('T')[0],
@@ -85,37 +98,45 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
       setUploadProgress(0);
       setIsAddingInteraction(false);
     } catch (error) {
-      console.error('Erreur lors de l\'ajout de l\'interaction:', error);
-      alert('Erreur lors de l\'ajout de l\'interaction');
-    } finally {
-      setIsLoading(false);
+      console.error('🔴 [ContactTimeline] Erreur lors de l\'ajout:', error);
+      // Le hook gère déjà les erreurs via onError
     }
   };
 
+  /**
+   * Supprimer une interaction
+   * Le hook gère la synchronisation avec le backend
+   */
   const handleDeleteInteraction = async (id: string) => {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer cette interaction ?')) {
+    if (!confirm('ÃŠtes-vous sÃ»r de vouloir supprimer cette interaction ?')) {
       return;
     }
 
     try {
-      setIsLoading(true);
-      await onDeleteInteraction(id);
+      console.log('🟢 [ContactTimeline] handleDeleteInteraction:', id);
+
+      // Le hook gère la suppression (optimiste + backend + revalidation)
+      await deleteInteraction(id);
+
+      console.log('✅ [ContactTimeline] Interaction supprimée avec succès');
+
+      // Callback optionnel
+      onInteractionDeleted?.(id);
     } catch (error) {
-      console.error('Erreur lors de la suppression de l\'interaction:', error);
-    } finally {
-      setIsLoading(false);
+      console.error('🔴 [ContactTimeline] Erreur lors de la suppression:', error);
+      // Le hook gère déjà les erreurs via onError
     }
   };
 
   const getTypeIcon = (type: string) => {
     const icons: Record<string, string> = {
-      call: '☎️',
-      meeting: '👥',
-      email: '📧',
-      encrypted: '🔒',
-      other: '📝',
+      call: '',
+      meeting: '',
+      email: '',
+      encrypted: '',
+      other: '',
     };
-    return icons[type] || '📝';
+    return icons[type] || '';
   };
 
   const getTypeLabel = (type: string) => {
@@ -123,7 +144,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
       call: 'Appel',
       meeting: 'Réunion',
       email: 'Email',
-      encrypted: 'Chiffré',
+      encrypted: 'Chiffres',
       other: 'Autre',
     };
     return labels[type] || type;
@@ -132,6 +153,8 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
   const sortedInteractions = [...interactions].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
+
+  console.log('🟦 [ContactTimeline] Rendu avec interactions:', interactions);
 
   return (
     <div
@@ -184,6 +207,22 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
           Ajouter
         </button>
       </div>
+
+      {/* Erreur */}
+      {hookError && (
+        <div
+          style={{
+            padding: '1rem',
+            backgroundColor: '#ffebee',
+            border: '2px solid #ef5350',
+            color: '#c62828',
+            borderRadius: 'var(--radius-xl)',
+            fontSize: '0.875rem',
+          }}
+        >
+          âš ï¸ {hookError}
+        </div>
+      )}
 
       {/* Formulaire d'ajout */}
       {isAddingInteraction && (
@@ -276,45 +315,6 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
             />
           </div>
 
-          {/* Upload des fichiers */}
-          <div>
-            <label style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-neutral-700)', marginBottom: '0.5rem', display: 'block' }}>
-              Fichiers (optionnel)
-            </label>
-            <FileUploadInput
-              files={selectedFiles}
-              onFilesChange={setSelectedFiles}
-              maxFiles={5}
-              maxSize={10 * 1024 * 1024}
-            />
-          </div>
-
-          {/* Barre de progression */}
-          {uploadProgress > 0 && uploadProgress < 100 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div
-                style={{
-                  height: '4px',
-                  backgroundColor: 'var(--color-neutral-200)',
-                  borderRadius: 'var(--radius-xl)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    backgroundColor: 'var(--color-primary-500)',
-                    width: `${uploadProgress}%`,
-                    transition: 'width 0.3s',
-                  }}
-                />
-              </div>
-              <p style={{ fontSize: '0.75rem', color: 'var(--color-neutral-600)', margin: 0 }}>
-                Upload en cours... {uploadProgress}%
-              </p>
-            </div>
-          )}
-
           {/* Boutons */}
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
             <button
@@ -338,7 +338,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
             </button>
             <button
               onClick={handleAddInteraction}
-              disabled={isLoading}
+              disabled={isLoading || !formData.notes.trim()}
               style={{
                 padding: '0.625rem 1rem',
                 backgroundColor: 'var(--color-primary-500)',
@@ -346,11 +346,11 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 border: 'none',
                 borderRadius: 'var(--radius-xl)',
                 fontWeight: '600',
-                cursor: isLoading ? 'not-allowed' : 'pointer',
-                opacity: isLoading ? 0.6 : 1,
+                cursor: isLoading || !formData.notes.trim() ? 'not-allowed' : 'pointer',
+                opacity: isLoading || !formData.notes.trim() ? 0.6 : 1,
               }}
             >
-              {isLoading ? 'Upload...' : 'Ajouter'}
+              {isLoading ? 'Ajout en cours...' : 'Ajouter'}
             </button>
           </div>
         </div>
@@ -366,7 +366,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
       >
         {sortedInteractions.length === 0 ? (
           <p style={{ color: 'var(--color-neutral-600)', textAlign: 'center', padding: '2rem 0' }}>
-            Aucune interaction enregistrée
+            Aucune interaction enregistrÃ©e
           </p>
         ) : (
           sortedInteractions.map((interaction, index) => (
@@ -406,7 +406,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                       {getTypeLabel(interaction.type)}
                     </span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--color-neutral-600)' }}>
-                      {format(new Date(interaction.date), 'dd MMM yyyy à HH:mm', { locale: fr })}
+                      {format(new Date(interaction.date), 'dd MMM yyyy Ã  HH:mm', { locale: fr })}
                     </span>
                   </div>
                   <p
@@ -448,7 +448,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                 </button>
               </div>
 
-              {/* Fichiers attachés */}
+              {/* Fichiers attachÃ©s */}
               {interaction.attachments && interaction.attachments.length > 0 && (
                 <div
                   style={{
@@ -459,7 +459,7 @@ export const ContactTimeline: React.FC<ContactTimelineProps> = ({
                   }}
                 >
                   <p style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-primary-800)', margin: '0 0 0.5rem 0' }}>
-                    📎 Fichiers attachés ({interaction.attachments.length})
+                    ðŸ"Ž Fichiers attachÃ©s ({interaction.attachments.length})
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {interaction.attachments.map((file, idx) => (

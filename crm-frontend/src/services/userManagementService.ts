@@ -1,88 +1,119 @@
 import api from './api';
 import type { User } from '../types';
 
-export interface PaginatedResponse<T> {
-  docs: T[];
-  totalDocs: number;
-  limit: number;
-  totalPages: number;
-  page: number;
-  pagingCounter: number;
-  hasPrevPage: boolean;
-  hasNextPage: boolean;
-  prevPage: number | null;
-  nextPage: number | null;
-}
-
-export interface UserFilters {
-  search?: string;
-  limit?: number;
-  page?: number;
-  sort?: string;
-  depth?: number;
+/**
+ * Format de pagination Strapi
+ */
+export interface StrapiPaginatedResponse<T> {
+  data: T[];
+  meta: {
+    pagination: {
+      page: number;
+      pageSize: number;
+      pageCount: number;
+      total: number;
+    };
+  };
 }
 
 /**
- * Service de gestion des utilisateurs
- * Utilise les endpoints Payload CMS natifs
+ * Service de gestion des utilisateurs Strapi
+ * 
+ * Endpoints:
+ * - GET /api/users (avec pagination/filtres)
+ * - GET /api/users/:id
+ * - PUT /api/users/:id
+ * - DELETE /api/users/:id
+ * - POST /api/users (admin)
+ * - POST /api/users/:id/lock (custom)
+ * - POST /api/users/:id/unlock (custom)
  */
 export const userManagementService = {
   /**
-   * Récupérer la liste des utilisateurs avec pagination et filtrage
+   * Récupérer la liste des utilisateurs avec pagination
+   * 
+   * Strapi utilise un format différent :
+   * - pagination[pageSize]=20
+   * - pagination[page]=1
+   * - filters[email][$contains]=test
+   * - sort=createdAt:desc
    */
-  async getUsers(filters: UserFilters = {}): Promise<PaginatedResponse<User>> {
+  async getUsers(options: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    sort?: string;
+  } = {}): Promise<StrapiPaginatedResponse<User>> {
     try {
-      const {
-        search = '',
-        limit = 20,
-        page = 1,
-        sort = '-createdAt',
-        depth = 0,
-      } = filters;
+      const page = options.page || 1;
+      const pageSize = options.limit || 20;
+      const search = options.search || '';
+      const sort = options.sort || '-createdAt';
+
+      console.log(`📥 [UserMgmt] Récupération utilisateurs (page ${page}, limit ${pageSize})`);
 
       const params = new URLSearchParams();
-      params.append('limit', limit.toString());
-      params.append('page', page.toString());
+      params.append('pagination[pageSize]', pageSize.toString());
+      params.append('pagination[page]', page.toString());
       params.append('sort', sort);
-      params.append('depth', depth.toString());
 
+      // Filtre de recherche sur email
       if (search) {
-        params.append('where[email][contains]', search);
+        params.append('filters[email][$contains]', search);
       }
 
-      const response = await api.get<PaginatedResponse<User>>(
+      const response = await api.get<StrapiPaginatedResponse<User>>(
         `/users?${params.toString()}`
       );
+
+      console.log(
+        `✅ [UserMgmt] ${response.data.data.length} utilisateurs récupérés, ` +
+        `total: ${response.data.meta.pagination.total}`
+      );
+
       return response.data;
-    } catch (error) {
-      console.error('Erreur lors de la récupération des utilisateurs:', error);
-      throw error;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors de la récupération des utilisateurs';
+      console.error('❌ [UserMgmt] Erreur getUsers:', message);
+      throw new Error(message);
     }
   },
 
   /**
-   * Récupérer un utilisateur spécifique
+   * Récupérer un utilisateur par ID
    */
   async getUser(userId: number): Promise<User> {
     try {
-      const response = await api.get<User>(`/users/${userId}`);
-      return response.data;
-    } catch (error) {
-      console.error(`Erreur lors de la récupération de l'utilisateur ${userId}:`, error);
-      throw error;
+      console.log(`📥 [UserMgmt] Récupération utilisateur ID ${userId}`);
+
+      const response = await api.get<{ data: User }>(`/users/${userId}`);
+      console.log(`✅ [UserMgmt] Utilisateur récupéré: ${response.data.data.email}`);
+
+      return response.data.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Utilisateur non trouvé';
+      console.error(`❌ [UserMgmt] Erreur getUser ${userId}:`, message);
+      throw new Error(message);
     }
   },
 
   /**
    * Mettre à jour un utilisateur
    */
-  async updateUser(userId: number, userData: Partial<User>): Promise<User> {
+  async updateUser(userId: number, updates: Partial<User>): Promise<User> {
     try {
-      const response = await api.patch<User>(`/users/${userId}`, userData);
-      return response.data;
-    } catch (error) {
-      console.error(`Erreur lors de la mise à jour de l'utilisateur ${userId}:`, error);
-      throw error;
+      console.log(`📝 [UserMgmt] Mise à jour utilisateur ID ${userId}`);
+
+      const response = await api.put<{ data: User }>(`/users/${userId}`, {
+        data: updates,
+      });
+
+      console.log(`✅ [UserMgmt] Utilisateur mis à jour`);
+      return response.data.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors de la mise à jour';
+      console.error(`❌ [UserMgmt] Erreur updateUser ${userId}:`, message);
+      throw new Error(message);
     }
   },
 
@@ -91,105 +122,84 @@ export const userManagementService = {
    */
   async deleteUser(userId: number): Promise<void> {
     try {
+      console.log(`🗑️  [UserMgmt] Suppression utilisateur ID ${userId}`);
+
       await api.delete(`/users/${userId}`);
-    } catch (error) {
-      console.error(`Erreur lors de la suppression de l'utilisateur ${userId}:`, error);
-      throw error;
+      console.log(`✅ [UserMgmt] Utilisateur supprimé`);
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors de la suppression';
+      console.error(`❌ [UserMgmt] Erreur deleteUser ${userId}:`, message);
+      throw new Error(message);
     }
   },
 
   /**
-   * Créer un nouvel utilisateur
+   * Créer un nouvel utilisateur (admin)
    */
   async createUser(userData: {
     email: string;
+    username?: string;
     password: string;
     [key: string]: any;
   }): Promise<User> {
     try {
-      const response = await api.post<User>('/users', userData);
-      return response.data;
-    } catch (error) {
-      console.error('Erreur lors de la création de l\'utilisateur:', error);
-      throw error;
+      console.log(`➕ [UserMgmt] Création nouvel utilisateur: ${userData.email}`);
+
+      const response = await api.post<{ data: User }>('/users', {
+        data: userData,
+      });
+
+      console.log(`✅ [UserMgmt] Utilisateur créé`);
+      return response.data.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors de la création';
+      console.error('❌ [UserMgmt] Erreur createUser:', message);
+      throw new Error(message);
     }
   },
 
   /**
-   * Réinitialiser le mot de passe d'un utilisateur
+   * Verrouiller un utilisateur
+   * Endpoint custom POST /api/users/:id/lock
    */
-  async resetUserPassword(userId: number): Promise<any> {
+  async lockUser(userId: number, durationDays: number = 30): Promise<User> {
     try {
-      const response = await api.post(`/users/${userId}/forgot-password`);
-      return response.data;
-    } catch (error) {
-      console.error('Erreur lors de la réinitialisation du mot de passe:', error);
-      throw error;
+      console.log(`🔒 [UserMgmt] Verrouillage utilisateur ID ${userId} (${durationDays}j)`);
+
+      const response = await api.post<{ data: User }>(`/users/${userId}/lock`, {
+        durationDays,
+      });
+
+      console.log(`✅ [UserMgmt] Utilisateur verrouillé jusqu'au ${response.data.data.lockUntil}`);
+      return response.data.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors du verrouillage';
+      console.error(`❌ [UserMgmt] Erreur lockUser ${userId}:`, message);
+      throw new Error(message);
     }
   },
 
   /**
    * Déverrouiller un utilisateur
+   * Endpoint custom POST /api/users/:id/unlock
    */
   async unlockUser(userId: number): Promise<User> {
     try {
-      const response = await api.patch<User>(`/users/${userId}`, {
-        loginAttempts: 0,
-        lockUntil: null,
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Erreur lors du déverrouillage de l\'utilisateur:', error);
-      throw error;
+      console.log(`🔓 [UserMgmt] Déverrouillage utilisateur ID ${userId}`);
+
+      const response = await api.post<{ data: User }>(`/users/${userId}/unlock`, {});
+
+      console.log(`✅ [UserMgmt] Utilisateur déverrouillé`);
+      return response.data.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Erreur lors du déverrouillage';
+      console.error(`❌ [UserMgmt] Erreur unlockUser ${userId}:`, message);
+      throw new Error(message);
     }
   },
 
   /**
-   * Bloquer manuellement un utilisateur
-   */
-  async lockUser(userId: number, durationDays: number = 30): Promise<User> {
-    try {
-      const lockUntil = new Date();
-      lockUntil.setDate(lockUntil.getDate() + durationDays);
-      
-      const response = await api.patch<{ doc: User; message: string }>(`/users/${userId}`, {
-        lockUntil: lockUntil.toISOString(),
-        loginAttempts: 99,
-      });
-      
-      return response.data.doc;
-    } catch (error) {
-      console.error("Erreur lors du verrouillage de l'utilisateur:", error);
-      throw error;
-    }
-  },
-
-  /**
-   * Exporter les utilisateurs en CSV
-   */
-  async exportUsers(filters: UserFilters = {}): Promise<Blob> {
-    try {
-      const { limit = 1000, page = 1 } = filters;
-      const params = new URLSearchParams();
-      params.append('limit', limit.toString());
-      params.append('page', page.toString());
-
-      const response = await api.get(`/users?${params.toString()}`, {
-        responseType: 'blob',
-        headers: {
-          'Accept': 'text/csv',
-        },
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Erreur lors de l\'export:', error);
-      throw error;
-    }
-  },
-
-  /**
-   * Obtenir les statistiques des utilisateurs
-   * Utilise le champ isLocked ajouté par le hook afterRead
+   * Obtenir les statistiques utilisateurs
    */
   async getUserStatistics(): Promise<{
     total: number;
@@ -198,24 +208,36 @@ export const userManagementService = {
     locked: number;
   }> {
     try {
+      console.log('📊 [UserMgmt] Calcul des statistiques utilisateurs');
+
       const response = await this.getUsers({ limit: 1000, page: 1 });
-      
+      const users = response.data;
+
       const now = new Date();
       const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
       const stats = {
-        total: response.totalDocs,
-        active: response.docs.filter(u => !(u as any).isLocked).length,
-        recent: response.docs.filter(u => 
-          new Date(u.createdAt) > thirtyDaysAgo
-        ).length,
-        locked: response.docs.filter(u => (u as any).isLocked).length,
+        total: response.meta.pagination.total,
+        active: users.filter(u => !u.lockUntil).length,
+        recent: users.filter(u => new Date(u.createdAt) > thirtyDaysAgo).length,
+        locked: users.filter(u => u.lockUntil && new Date(u.lockUntil) > now).length,
       };
 
+      console.log('✅ [UserMgmt] Statistiques calculées:', stats);
       return stats;
     } catch (error) {
-      console.error('Erreur lors du calcul des statistiques:', error);
+      console.error('❌ [UserMgmt] Erreur getUserStatistics:', error);
       throw error;
     }
   },
+
+  /**
+   * Vérifier si un utilisateur est verrouillé
+   */
+  isLocked(user: User): boolean {
+    if (!user.lockUntil) return false;
+    return new Date(user.lockUntil) > new Date();
+  },
 };
+
+export default userManagementService;

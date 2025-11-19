@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { Contact, ContactFormData, Interaction, Tag } from '../../types';
 import { Save, Plus, Trash2, Calendar, MessageSquare, X } from 'lucide-react';
 import { LoadingSpinner } from '../ui/Loading';
@@ -9,8 +9,29 @@ interface ContactFormProps {
   onCancel: () => void;
 }
 
+// ✅ IMPORTANT: Fonctions utilitaires AVANT le composant
+function ensureTagsArray(tags: any): Tag[] {
+  if (!tags) return [];
+  if (!Array.isArray(tags)) return [];
+  return tags.filter((t: any) => t && typeof t === 'object' && 'tag' in t);
+}
+
+function ensureString(value: any): string {
+  if (typeof value === 'string') return value;
+  if (value === undefined || value === null) return '';
+  return String(value);
+}
+
+function ensureInteractionsArray(interactions: any): Interaction[] {
+  if (!interactions) return [];
+  if (!Array.isArray(interactions)) return [];
+  return interactions.filter((i: any) => i && typeof i === 'object' && 'date' in i && 'type' in i && 'notes' in i);
+}
+
 export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onCancel }) => {
   const [loading, setLoading] = useState(false);
+
+  // ✅ État initial garantis avec typage strict
   const [formData, setFormData] = useState<ContactFormData>({
     firstName: contact?.firstName || '',
     lastName: contact?.lastName || '',
@@ -21,10 +42,10 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
     phone: contact?.phone || '',
     sensitivity: contact?.sensitivity || 'low',
     reliability: contact?.reliability || 'medium',
-    status: contact?.status || 'potential',
-    tags: contact?.tags || [],
-    notes: contact?.notes || '',
-    interactions: contact?.interactions || [],
+    statut: contact?.statut || contact?.status || 'potential',
+    tags: ensureTagsArray(contact?.tags),
+    notes_confidentielles: ensureString(contact?.notes_confidentielles),
+    interactions: ensureInteractionsArray(contact?.interactions),
   });
 
   const [newTag, setNewTag] = useState('');
@@ -38,46 +59,77 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
     e.preventDefault();
     setLoading(true);
     try {
-      await onSubmit(formData);
+      const cleanData: ContactFormData = {
+        ...formData,
+        tags: ensureTagsArray(formData.tags),
+        notes_confidentielles: ensureString(formData.notes_confidentielles),
+        interactions: ensureInteractionsArray(formData.interactions),
+      };
+      await onSubmit(cleanData);
     } finally {
       setLoading(false);
     }
   };
 
   const handleChange = (field: keyof ContactFormData, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
   };
 
   const addTag = () => {
-    if (newTag.trim()) {
-      handleChange('tags', [...(formData.tags || []), { tag: newTag.trim() }]);
-      setNewTag('');
-    }
+    if (!newTag.trim()) return;
+
+    const currentTags = ensureTagsArray(formData.tags);
+    const newTagObj: Tag = { tag: newTag.trim() };
+    const updatedTags: Tag[] = [...currentTags, newTagObj];
+
+    handleChange('tags', updatedTags);
+    setNewTag('');
   };
 
   const removeTag = (index: number) => {
-    const updatedTags = formData.tags?.filter((_, i) => i !== index);
+    const currentTags = ensureTagsArray(formData.tags);
+    const updatedTags: Tag[] = currentTags.filter((_, i) => i !== index);
     handleChange('tags', updatedTags);
   };
 
   const addInteraction = () => {
-    if (newInteraction.date && newInteraction.type && newInteraction.notes) {
-      handleChange('interactions', [
-        ...(formData.interactions || []),
-        newInteraction as Interaction,
-      ]);
-      setNewInteraction({
-        date: new Date().toISOString().split('T')[0],
-        type: 'call',
-        notes: '',
-      });
+    if (!newInteraction.date || !newInteraction.type || !newInteraction.notes?.trim()) {
+      alert('Veuillez remplir tous les champs');
+      return;
     }
+
+    const currentInteractions = ensureInteractionsArray(formData.interactions);
+    const interaction: Interaction = {
+      id: `temp-${Date.now()}`,
+      date: newInteraction.date,
+      type: newInteraction.type as any,
+      notes: newInteraction.notes.trim(),
+      attachments: [],
+    };
+
+    const updatedInteractions: Interaction[] = [...currentInteractions, interaction];
+    handleChange('interactions', updatedInteractions);
+
+    setNewInteraction({
+      date: new Date().toISOString().split('T')[0],
+      type: 'call',
+      notes: '',
+    });
   };
 
   const removeInteraction = (index: number) => {
-    const updatedInteractions = formData.interactions?.filter((_, i) => i !== index);
+    const currentInteractions = ensureInteractionsArray(formData.interactions);
+    const updatedInteractions: Interaction[] = currentInteractions.filter((_, i) => i !== index);
     handleChange('interactions', updatedInteractions);
   };
+
+  // ✅ Garants pour le rendu
+  const tagsArray = ensureTagsArray(formData.tags);
+  const interactionsArray = ensureInteractionsArray(formData.interactions);
+  const notesValue = ensureString(formData.notes_confidentielles);
 
   return (
     <form onSubmit={handleSubmit}>
@@ -110,7 +162,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <label className="label">Alias / Pseudonyme</label>
               <input
                 type="text"
-                value={formData.alias}
+                value={formData.alias || ''}
                 onChange={(e) => handleChange('alias', e.target.value)}
               />
             </div>
@@ -118,7 +170,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <label className="label">Email</label>
               <input
                 type="email"
-                value={formData.email}
+                value={formData.email || ''}
                 onChange={(e) => handleChange('email', e.target.value)}
               />
             </div>
@@ -126,7 +178,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <label className="label">Téléphone</label>
               <input
                 type="text"
-                value={formData.phone}
+                value={formData.phone || ''}
                 onChange={(e) => handleChange('phone', e.target.value)}
               />
             </div>
@@ -143,7 +195,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <label className="label">Organisation</label>
               <input
                 type="text"
-                value={formData.organization}
+                value={formData.organization || ''}
                 onChange={(e) => handleChange('organization', e.target.value)}
               />
             </div>
@@ -151,7 +203,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <label className="label">Fonction / Titre</label>
               <input
                 type="text"
-                value={formData.position}
+                value={formData.position || ''}
                 onChange={(e) => handleChange('position', e.target.value)}
               />
             </div>
@@ -191,8 +243,8 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
             <div className="input-group">
               <label className="label">Statut *</label>
               <select
-                value={formData.status}
-                onChange={(e) => handleChange('status', e.target.value)}
+                value={formData.statut || ''}
+                onChange={(e) => handleChange('statut', e.target.value)}
                 required
               >
                 <option value="potential">Potentiel</option>
@@ -227,11 +279,11 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               <Plus className="w-5 h-5" />
             </button>
           </div>
-          {formData.tags && formData.tags.length > 0 && (
+          {tagsArray.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {formData.tags.map((tag, index) => (
+              {tagsArray.map((tag: Tag, index: number) => (
                 <div
-                  key={index}
+                  key={`tag-${index}`}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -265,15 +317,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
           )}
         </div>
 
-        {/* Notes */}
+        {/* Notes confidentielles */}
         <div>
           <h3 style={{ fontSize: '1.125rem', fontWeight: '700', color: 'var(--color-dark)', marginBottom: '1rem' }}>
             Notes confidentielles
           </h3>
           <div className="input-group">
             <textarea
-              value={formData.notes}
-              onChange={(e) => handleChange('notes', e.target.value)}
+              value={notesValue}
+              onChange={(e) => handleChange('notes_confidentielles', e.target.value)}
               placeholder="Informations sensibles, contexte, particularités du contact..."
               style={{ minHeight: '120px' }}
             />
@@ -285,7 +337,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
           <h3 style={{ fontSize: '1.125rem', fontWeight: '700', color: 'var(--color-dark)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MessageSquare className="w-5 h-5" />
             Historique des interactions
-            {formData.interactions && formData.interactions.length > 0 && (
+            {interactionsArray.length > 0 && (
               <span style={{ 
                 fontSize: '0.875rem', 
                 fontWeight: '600',
@@ -294,17 +346,17 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
                 color: 'var(--color-primary-800)',
                 borderRadius: '9999px'
               }}>
-                {formData.interactions.length}
+                {interactionsArray.length}
               </span>
             )}
           </h3>
           
           {/* Liste des interactions existantes */}
-          {formData.interactions && formData.interactions.length > 0 && (
+          {interactionsArray.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
-              {formData.interactions.map((interaction, index) => (
+              {interactionsArray.map((interaction: Interaction, index: number) => (
                 <div
-                  key={index}
+                  key={`interaction-${index}`}
                   style={{
                     padding: '1rem',
                     backgroundColor: 'white',
@@ -333,7 +385,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
                         {interaction.type === 'call' && 'Appel'}
                         {interaction.type === 'meeting' && 'Rencontre'}
                         {interaction.type === 'email' && 'Email'}
-                        {interaction.type === 'encrypted' && 'Crypté'}
+                        {interaction.type === 'encrypted' && 'Chiffré'}
                         {interaction.type === 'other' && 'Autre'}
                       </span>
                     </div>
@@ -376,20 +428,20 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
                 <label className="label">Date</label>
                 <input
                   type="date"
-                  value={newInteraction.date}
+                  value={newInteraction.date || ''}
                   onChange={(e) => setNewInteraction({ ...newInteraction, date: e.target.value })}
                 />
               </div>
               <div className="input-group">
                 <label className="label">Type de contact</label>
                 <select
-                  value={newInteraction.type}
+                  value={newInteraction.type || ''}
                   onChange={(e) => setNewInteraction({ ...newInteraction, type: e.target.value as any })}
                 >
                   <option value="call">Appel téléphonique</option>
                   <option value="meeting">Rencontre</option>
                   <option value="email">Email</option>
-                  <option value="encrypted">Message crypté</option>
+                  <option value="encrypted">Message chiffré</option>
                   <option value="other">Autre</option>
                 </select>
               </div>
@@ -397,9 +449,9 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
             <div className="input-group" style={{ marginBottom: '1rem' }}>
               <label className="label">Notes de l'interaction</label>
               <textarea
-                value={newInteraction.notes}
+                value={newInteraction.notes || ''}
                 onChange={(e) => setNewInteraction({ ...newInteraction, notes: e.target.value })}
-                placeholder="Décrivez cette interaction (sujet discuté, informations obtenues, suite à donner...)"
+                placeholder="Décrivez cette interaction..."
                 style={{ minHeight: '100px' }}
               />
             </div>
@@ -408,13 +460,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({ contact, onSubmit, onC
               onClick={addInteraction}
               className="btn-primary"
               style={{ width: '100%' }}
-              disabled={!newInteraction.notes || !newInteraction.date}
+              disabled={!newInteraction.notes?.trim() || !newInteraction.date}
             >
               <Plus className="w-5 h-5" />
               <span>Ajouter cette interaction</span>
             </button>
-            {!newInteraction.notes && (
-              <p style={{ fontSize: '0.75rem', color: 'var(--color-neutral-500)', marginTop: '0.5rem', textAlign: 'center', margin: 0 }}>
+            {!newInteraction.notes?.trim() && (
+              <p style={{ fontSize: '0.75rem', color: 'var(--color-neutral-500)', marginTop: '0.5rem', textAlign: 'center' }}>
                 💡 Remplissez les notes pour activer le bouton
               </p>
             )}

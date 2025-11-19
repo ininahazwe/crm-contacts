@@ -1,7 +1,7 @@
 {
-  "collectionName": "components_contact_contact_interactions",
+  "collectionName": "components_interaction_interactions",
   "info": {
-    "displayName": "contact.interaction"
+    "displayName": "Interaction"
   },
   "options": {},
   "attributes": {
@@ -23,14 +23,7 @@
     },
     "attachments": {
       "type": "media",
-      "multiple": true,
-      "allowedTypes": [
-        "images",
-        "files",
-        "videos",
-        "audios"
-      ]
+      "multiple": true
     }
-  },
-  "config": {}
+  }
 }

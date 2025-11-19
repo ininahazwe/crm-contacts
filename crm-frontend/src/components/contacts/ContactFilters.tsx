@@ -21,14 +21,14 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({ filters, onFilte
   };
 
   const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    onFilterChange({ ...filters, status: e.target.value || undefined, page: 1 });
+    onFilterChange({ ...filters, statut: e.target.value || undefined, page: 1 });
   };
 
   const clearFilters = () => {
     onFilterChange({ page: 1, limit: 20 });
   };
 
-  const hasActiveFilters = filters.search || filters.sensitivity || filters.reliability || filters.status;
+  const hasActiveFilters = filters.search || filters.sensitivity || filters.reliability || filters.statut;
 
   return (
     <div className="card" style={{ marginBottom: '2rem' }}>
@@ -80,7 +80,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({ filters, onFilte
         {/* Statut */}
         <div className="input-group">
           <label className="label">Statut</label>
-          <select value={filters.status || ''} onChange={handleStatusChange}>
+          <select value={filters.statut || ''} onChange={handleStatusChange}>
             <option value="">Tous</option>
             <option value="potential">Potentiel</option>
             <option value="active">Actif</option>

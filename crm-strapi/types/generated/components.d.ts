@@ -1,15 +1,12 @@
 import type { Schema, Struct } from '@strapi/strapi';
 
-export interface ContactContactInteraction extends Struct.ComponentSchema {
-  collectionName: 'components_contact_contact_interactions';
+export interface InteractionInteraction extends Struct.ComponentSchema {
+  collectionName: 'components_interaction_interactions';
   info: {
-    displayName: 'contact.interaction';
+    displayName: 'Interaction';
   };
   attributes: {
-    attachments: Schema.Attribute.Media<
-      'images' | 'files' | 'videos' | 'audios',
-      true
-    >;
+    attachments: Schema.Attribute.Media<undefined, true>;
     date: Schema.Attribute.DateTime;
     notes: Schema.Attribute.Text;
     type: Schema.Attribute.Enumeration<
@@ -21,7 +18,7 @@ export interface ContactContactInteraction extends Struct.ComponentSchema {
 declare module '@strapi/strapi' {
   export module Public {
     export interface ComponentSchemas {
-      'contact.contact-interaction': ContactContactInteraction;
+      'interaction.interaction': InteractionInteraction;
     }
   }
 }

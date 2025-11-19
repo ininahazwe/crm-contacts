@@ -67,7 +67,7 @@ export const exportService = {
       'Position': contact.position || '',
       'Email': contact.email || '',
       'Téléphone': contact.phone || '',
-      'Statut': this.getStatusLabel(contact.status),
+      'Statut': this.getStatusLabel(contact.statut),
       'Confidentialité': this.getSensitivityLabel(contact.sensitivity),
       'Fiabilité': this.getReliabilityLabel(contact.reliability),
       'Tags': contact.tags?.map((t) => t.tag).join('; ') || '',
@@ -103,14 +103,14 @@ export const exportService = {
   },
 
   // Labels pour les enums
-  getStatusLabel(status?: string): string {
+  getStatusLabel(statut?: string): string {
     const labels: Record<string, string> = {
       potential: 'Potentiel',
       active: 'Actif',
       verified: 'Vérifié',
       inactive: 'Inactif',
     };
-    return labels[status || 'potential'] || status || '';
+    return labels[statut || 'potential'] || statut || '';
   },
 
   getSensitivityLabel(sensitivity?: string): string {
@@ -142,10 +142,10 @@ export const exportService = {
     });
 
     const totalContacts = contacts.length;
-    const activeCount = contacts.filter((c) => c.status === 'active').length;
-    const verifiedCount = contacts.filter((c) => c.status === 'verified').length;
-    const potentialCount = contacts.filter((c) => c.status === 'potential').length;
-    const inactiveCount = contacts.filter((c) => c.status === 'inactive').length;
+    const activeCount = contacts.filter((c) => c.statut === 'active').length;
+    const verifiedCount = contacts.filter((c) => c.statut === 'verified').length;
+    const potentialCount = contacts.filter((c) => c.statut === 'potential').length;
+    const inactiveCount = contacts.filter((c) => c.statut === 'inactive').length;
 
     const confidentialCount = contacts.filter((c) => c.sensitivity === 'high').length;
     const sensitiveCount = contacts.filter((c) => c.sensitivity === 'medium').length;
@@ -184,7 +184,7 @@ ${contacts
 ${c.firstName} ${c.lastName}
   Org: ${c.organization || 'N/A'}
   Email: ${c.email || 'N/A'}
-  Statut: ${this.getStatusLabel(c.status)}
+  Statut: ${this.getStatusLabel(c.statut)}
   Confidentiel: ${this.getSensitivityLabel(c.sensitivity)}
 `
   )

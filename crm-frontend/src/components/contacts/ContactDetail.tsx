@@ -10,9 +10,6 @@ interface ContactDetailProps {
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
   onBack: () => void;
-  onAddInteraction: (interaction: any) => Promise<void>;  // ✅ Promise<void>
-  onDeleteInteraction: (id: string) => Promise<void>;     // ✅ Promise<void>
-  onUpdateInteraction: (id: string, data: any) => Promise<void>;  // ✅ Promise<void>
   isLoading?: boolean;
 }
 
@@ -21,9 +18,6 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
   onEdit,
   onDelete,
   onBack,
-  onAddInteraction,
-  onDeleteInteraction,
-  onUpdateInteraction,
   isLoading = false,
 }) => {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -52,28 +46,28 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
     );
   };
 
-  const getStatusColor = (status?: string) => {
+  const getStatusColor = (statut?: string) => {
     const colors: Record<string, string> = {
       potential: '#a8a29e',
       active: '#a5fa71',
       verified: '#a5fa71',
       inactive: '#78716c',
     };
-    return colors[status || 'potential'] || '#a8a29e';
+    return colors[statut || 'potential'] || '#a8a29e';
   };
 
-  const getStatusLabel = (status?: string) => {
+  const getStatusLabel = (statut?: string) => {
     const labels: Record<string, string> = {
       potential: 'Potentiel',
       active: 'Actif',
-      verified: 'Vérifié',
+      verified: 'VÃ©rifiÃ©',
       inactive: 'Inactif',
     };
-    return labels[status || 'potential'] || status || 'Inconnu';
+    return labels[statut || 'potential'] || statut || 'Inconnu';
   };
 
   const handleDelete = async () => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce contact ?')) {
+    if (confirm('ÃŠtes-vous sÃ»r de vouloir supprimer ce contact ?')) {
       setIsDeleting(true);
       try {
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -84,8 +78,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
     }
   };
 
-  console.log('🟦 [ContactDetail] rendu avec contact:', contact);
-  console.log('🟦 [ContactDetail] interactions:', contact.interactions);
+  console.log('🟦 [ContactDetail] Rendu avec contact:', contact.id);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -128,6 +121,8 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
           gap: '2rem',
+          width: '80%',
+          margin: '0 auto',
         }}
       >
         {/* COLONNE GAUCHE - Infos contact */}
@@ -197,7 +192,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                   fontWeight: '700',
                 }}
               >
-                {getStatusLabel(contact.status)}
+                {getStatusLabel(contact.statut)}
               </span>
             </div>
 
@@ -252,7 +247,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                 <Phone className="w-5 h-5 text-neutral-400" style={{ flexShrink: 0 }} />
                 <div>
                   <p style={{ color: 'var(--color-neutral-600)', margin: 0, fontSize: '0.875rem' }}>
-                    Téléphone
+                    Telephone
                   </p>
                   <a
                     href={`tel:${contact.phone}`}
@@ -277,7 +272,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                 </p>
                 <p style={{ color: 'var(--color-dark)', margin: 0, fontWeight: '600' }}>
                   {contact.lastContact
-                    ? format(new Date(contact.lastContact), 'dd MMM yyyy à HH:mm', { locale: fr })
+                    ? format(new Date(contact.lastContact), 'dd MMM yyyy Ã  HH:mm', { locale: fr })
                     : 'Jamais'}
                 </p>
               </div>
@@ -335,7 +330,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                 }}
               >
                 <Edit className="w-4 h-4" />
-                Éditer
+                Edit
               </button>
               <button
                 onClick={handleDelete}
@@ -357,7 +352,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
           </div>
 
           {/* Notes */}
-          {contact.notes && (
+          {contact.notes_confidentielles && (
             <div
               className="card"
               style={{
@@ -388,7 +383,7 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
                   whiteSpace: 'pre-wrap',
                 }}
               >
-                {contact.notes}
+                {String(contact.notes_confidentielles)}
               </p>
             </div>
           )}
@@ -404,12 +399,16 @@ export const ContactDetail: React.FC<ContactDetailProps> = ({
             gap: '1.5rem',
           }}
         >
+          {/* 🎯 ContactTimeline gère maintenant son propre état via le hook */}
           <ContactTimeline
-            interactions={contact.interactions || []}
-            onAddInteraction={onAddInteraction}
-            onDeleteInteraction={onDeleteInteraction}
-            onUpdateInteraction={onUpdateInteraction}
+            initialInteractions={contact.interactions || []}
             contactId={contact.id}
+            onInteractionAdded={(interaction) => {
+              console.log('✅ Interaction ajoutÃ©e:', interaction);
+            }}
+            onInteractionDeleted={(id) => {
+              console.log('✅ Interaction supprimÃ©e:', id);
+            }}
           />
         </div>
       </div>

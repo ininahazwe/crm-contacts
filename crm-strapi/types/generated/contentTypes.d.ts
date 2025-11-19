@@ -470,7 +470,7 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
 export interface ApiContactContact extends Struct.CollectionTypeSchema {
   collectionName: 'contacts';
   info: {
-    displayName: 'contact';
+    displayName: 'Contact';
     pluralName: 'contacts';
     singularName: 'contact';
   };
@@ -478,20 +478,13 @@ export interface ApiContactContact extends Struct.CollectionTypeSchema {
     draftAndPublish: true;
   };
   attributes: {
+    alias: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     email: Schema.Attribute.Email;
-    etat: Schema.Attribute.Enumeration<
-      ['potential', 'active', 'verified', 'inactive']
-    > &
-      Schema.Attribute.DefaultTo<'potential'>;
     firstName: Schema.Attribute.String;
-    interaction: Schema.Attribute.Component<
-      'contact.contact-interaction',
-      true
-    >;
-    lastContact: Schema.Attribute.DateTime;
+    interactions: Schema.Attribute.Component<'interaction.interaction', true>;
     lastName: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -499,16 +492,19 @@ export interface ApiContactContact extends Struct.CollectionTypeSchema {
       'api::contact.contact'
     > &
       Schema.Attribute.Private;
-    notes: Schema.Attribute.Text;
+    notes_confidentielles: Schema.Attribute.Blocks;
     organization: Schema.Attribute.String;
     phone: Schema.Attribute.String;
     position: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     reliability: Schema.Attribute.Enumeration<['low', 'medium', 'high']> &
-      Schema.Attribute.DefaultTo<'medium'>;
+      Schema.Attribute.Required;
     sensitivity: Schema.Attribute.Enumeration<['low', 'medium', 'high']> &
-      Schema.Attribute.DefaultTo<'low'>;
-    tags: Schema.Attribute.JSON;
+      Schema.Attribute.Required;
+    statut: Schema.Attribute.Enumeration<
+      ['potential', 'active', 'verified', 'inactive']
+    >;
+    tags: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -970,6 +966,7 @@ export interface PluginUsersPermissionsUser
   };
   options: {
     draftAndPublish: false;
+    timestamps: true;
   };
   attributes: {
     blocked: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
@@ -983,15 +980,12 @@ export interface PluginUsersPermissionsUser
       Schema.Attribute.SetMinMaxLength<{
         minLength: 6;
       }>;
-    lastLogin: Schema.Attribute.DateTime;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'plugin::users-permissions.user'
     > &
       Schema.Attribute.Private;
-    lockUntil: Schema.Attribute.DateTime;
-    loginAttempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     password: Schema.Attribute.Password &
       Schema.Attribute.Private &
       Schema.Attribute.SetMinMaxLength<{

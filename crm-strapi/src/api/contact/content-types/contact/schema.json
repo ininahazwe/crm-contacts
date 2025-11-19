@@ -4,7 +4,7 @@
   "info": {
     "singularName": "contact",
     "pluralName": "contacts",
-    "displayName": "contact"
+    "displayName": "Contact"
   },
   "options": {
     "draftAndPublish": true
@@ -31,7 +31,7 @@
     },
     "sensitivity": {
       "type": "enumeration",
-      "default": "low",
+      "required": true,
       "enum": [
         "low",
         "medium",
@@ -40,16 +40,15 @@
     },
     "reliability": {
       "type": "enumeration",
-      "default": "medium",
+      "required": true,
       "enum": [
         "low",
         "medium",
         "high"
       ]
     },
-    "etat": {
+    "statut": {
       "type": "enumeration",
-      "default": "potential",
       "enum": [
         "potential",
         "active",
@@ -58,18 +57,18 @@
       ]
     },
     "tags": {
-      "type": "json"
+      "type": "string"
     },
-    "notes": {
-      "type": "text"
+    "notes_confidentielles": {
+      "type": "blocks"
     },
-    "lastContact": {
-      "type": "datetime"
-    },
-    "interaction": {
+    "interactions": {
       "type": "component",
-      "component": "contact.contact-interaction",
+      "component": "interaction.interaction",
       "repeatable": true
+    },
+    "alias": {
+      "type": "string"
     }
   }
 }

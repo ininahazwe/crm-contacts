@@ -170,7 +170,7 @@ export const ContactsPage: React.FC = () => {
     const parts: string[] = [];
 
     if (filters.search) parts.push(`Recherche: "${filters.search}"`);
-    if (filters.status) parts.push(`Statut: ${filters.status}`);
+    if (filters.statut) parts.push(`Statut: ${filters.statut}`);
     if (filters.sensitivity) parts.push(`Confidentialité: ${filters.sensitivity}`);
     if (filters.reliability) parts.push(`Fiabilité: ${filters.reliability}`);
     if (filters.organization) parts.push(`Org: "${filters.organization}"`);
@@ -183,7 +183,12 @@ export const ContactsPage: React.FC = () => {
   };
 
   return (
-    <div>
+    <div
+      style={{
+        width: '80%',
+        margin: '0 auto',
+      }}
+    >
       {/* Header */}
       <div
         style={{
