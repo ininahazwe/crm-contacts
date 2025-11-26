@@ -29,13 +29,16 @@ export const LoginPage: React.FC = () => {
     <div style={{ 
       width: '400px',
       margin: '100px auto', 
-      padding: '2rem',
-      border: '1px solid #e0e0e0',
-      borderRadius: '8px',
+      borderRadius: '2rem',
       position: 'absolute',
       top: '35%',
       left: '50%',
-      transform: 'translate(-50%, -50%)'
+      transform: 'translate(-50%, -50%)',
+      backgroundColor: '#ffffff',
+      border: '2px solid #f8f5f3',
+      padding: '1.5rem',
+      transition: 'all 0.2s',
+      boxShadow: '0 4px 20px -4px rgba(0, 0, 0, 0.1)',
     }}>
       <h1>Connexion</h1>
 
@@ -84,7 +87,7 @@ export const LoginPage: React.FC = () => {
               width: '100%',
               padding: '0.75rem',
               borderRadius: '4px',
-              border: '1px solid #ddd',
+              border: '2px solid #e7e5e4',
               boxSizing: 'border-box'
             }}
           />
@@ -96,8 +99,8 @@ export const LoginPage: React.FC = () => {
           style={{
             width: '100%',
             padding: '0.75rem',
-            backgroundColor: '#1e1e1e',
-            color: 'white',
+            backgroundColor: '#b5fb87',
+            color: '#1e1e1e',
             border: 'none',
             borderRadius: '4px',
             fontWeight: '600',

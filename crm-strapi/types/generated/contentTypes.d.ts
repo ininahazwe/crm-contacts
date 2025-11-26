@@ -492,7 +492,7 @@ export interface ApiContactContact extends Struct.CollectionTypeSchema {
       'api::contact.contact'
     > &
       Schema.Attribute.Private;
-    notes_confidentielles: Schema.Attribute.Blocks;
+    notes_confidentielles: Schema.Attribute.Text;
     organization: Schema.Attribute.String;
     phone: Schema.Attribute.String;
     position: Schema.Attribute.String;

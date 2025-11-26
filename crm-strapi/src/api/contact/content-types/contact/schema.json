@@ -59,9 +59,6 @@
     "tags": {
       "type": "string"
     },
-    "notes_confidentielles": {
-      "type": "blocks"
-    },
     "interactions": {
       "type": "component",
       "component": "interaction.interaction",
@@ -69,6 +66,9 @@
     },
     "alias": {
       "type": "string"
+    },
+    "notes_confidentielles": {
+      "type": "text"
     }
   }
 }
